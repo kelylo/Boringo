@@ -1,0 +1,41 @@
+# Boringo robots.txt — Public pages open to search engines & AI discovery crawlers
+# Private dashboard routes & API endpoints are excluded from indexing.
+# Structured AI guide: https://boringo.pages.dev/llms.txt
+
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: Applebot
+User-agent: DuckDuckBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: GPTBot
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: ClaudeBot
+User-agent: Google-Extended
+User-agent: Meta-ExternalAgent
+User-agent: *
+Allow: /
+Allow: /about.html
+Allow: /brand.html
+Allow: /privacy.html
+Allow: /terms.html
+Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /sitemap.xml
+Disallow: /api/
+Disallow: /offline.html
+Disallow: /tasks
+Disallow: /gym
+Disallow: /progress
+Disallow: /roadmap
+Disallow: /settings
+Disallow: /life.html
+Disallow: /reps.html
+Disallow: /progress.html
+Disallow: /roadmap.html
+Disallow: /settings.html
+
+Sitemap: https://boringo.pages.dev/sitemap.xml

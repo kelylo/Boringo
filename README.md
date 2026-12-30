@@ -1,0 +1,54 @@
+# Boringo v1.001
+
+> **Show up for what matters.** Turn meaningful goals into consistent action — whatever you're working toward, keep showing up.
+
+Boringo is a calm, liquid-glass Progressive Web App (PWA) for turning meaningful commitments into daily action. Built on Cloudflare Pages, D1, and Workers with offline-first local storage, independent Web Push reminders, editorial share cards, and **BOBO** — a commitment-focused AI companion with tiered Paid AI reasoning for **Premium** and **Pro** members.
+
+## Architecture Overview
+
+- **Deployable root (Cloudflare Pages):** `index.html`, `about.html`, `brand.html`, `privacy.html`, `terms.html`, `offline.html`, `manifest.webmanifest`, `sw.js`, `_headers`, `_worker.js`, `assets/`, `fonts/`, `icons/`, `screenshots/`.
+- **Build & BOBO source:** `source/` (`build.mjs`, `bobo.server.js`, `bobo.panel.js`, `bobo.entry.js`, `bobo.css`, D1 SQL migrations, automated test suite in `source/tests/`).
+- **Scheduled reminders worker:** `timer-worker/boringo-timer-worker.js`.
+- **Strategy, Blueprint & Release Docs:** `docs/`.
+
+## Navigation & Core Loop (v1.001)
+
+1. **Today (`/`)** — Active Target countdown, personal "why" motivator line, iconic Analog Watch Face, single **Next Action** hero card (`1 action = 1 tick`), calm *"Never miss twice"* recovery.
+2. **Plan (`/plan`)** — Active Target editor (multiple targets for Premium/Pro), clean vertical Milestones list (1-click BOBO breakdown), and scheduled Daily Actions with optional motivator dedication tags.
+3. **Progress (`/progress`)** — Target pacing, consistency calendar, *"Who you showed up for"* motivator summary, 6-month trajectory, weekly reflection, and single-message Share Cards (`Ring`, `Glass`, `Editorial`).
+4. **Settings (`/settings`)** — Consolidated into 4 clean groups: **Account & Plan**, **Target, Motivators & Reminders**, **Sharing & Appearance**, and **Data, Ads & About**.
+
+## Plans & AI Tiers
+
+| Feature | Free | Premium | Pro |
+|---|---|---|---|
+| Core commitment loop (1 action = 1 tick) | 1 active target | Up to 5 active targets | Unlimited active targets |
+| Offline-first + Local Bobo | Included | Included | Included |
+| Web Push reminders & Sync | Included | Included | Included |
+| Share Cards | `Ring` | `Ring`, `Glass`, `Editorial` | `Ring`, `Glass`, `Editorial` |
+| Advertising | Respectful AdSense on Today & Progress | **Ad-free everywhere** | **Ad-free everywhere** |
+| Cloud BOBO AI | Lightweight model (`8/day`) | **Paid AI** enhanced reasoning (`40/day`) | **Paid AI** deep reasoning (`120/day`) |
+| Snap & Plan / Voice / Research | — | Snap & Plan | Snap & Plan + Voice + Web Research |
+
+## Cloudflare Environment Secrets (Set in Dashboard — Never Commit)
+
+- `GEMINI_API_KEY`, `GROK_API_KEY` (or `XAI_API_KEY`), `GROQ_API_KEY` — Free-tier / fallback AI providers.
+- `PAID_GEMINI_API_KEY`, `PAID_GROK_API_KEY` *(optional)* — Separate paid-tier keys for Premium & Pro users (automatically falls back to base keys if unset).
+- `PAID_GEMINI_MODEL` (default `gemini-3.5-flash`), `PRO_GEMINI_MODEL` (default `gemini-3.5-pro`), `PAID_GROK_MODEL` (default `grok-3`).
+- `GOOGLE_CLIENT_ID`, `ADMIN_SECRET`, `CRON_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
+- `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PREMIUM_PRICE_ID`, `STRIPE_PRO_PRICE_ID` *(optional — enables live checkout when configured)*.
+
+## Local Build
+
+```bash
+node source/build.mjs
+```
+
+Compiles `source/bobo.*` into `_worker.js`, `assets/bobo.js`, `assets/bobo-panel.js`, and `assets/styles.css`, stamps a fresh `BUILD_ID` (`3.0-<HASH>`), and updates `sw.js`.
+
+## Docs
+
+See [docs/BORINGO_PRODUCT_BLUEPRINT.md](docs/BORINGO_PRODUCT_BLUEPRINT.md) and [docs/BORINGO_PRODUCT_STRATEGY_AUDIT.md](docs/BORINGO_PRODUCT_STRATEGY_AUDIT.md).
+
+---
+Operated by Southern Cross Digital (Australia) · Contact: `niyonsabakevin15@gmail.com`

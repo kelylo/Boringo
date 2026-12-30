@@ -1,0 +1,611 @@
+const RULES=[
+ [
+  "Never depend on one income forever",
+  "Build alternatives progressively, but only after you have one reliable income."
+ ],
+ [
+  "Never stop learning",
+  "Your degree is the start of your professional education, not its end."
+ ],
+ [
+  "Avoid lifestyle inflation",
+  "When income rises, don’t raise expenses by the same amount."
+ ],
+ [
+  "Don’t confuse consumption with success",
+  "A car, a phone or lifestyle photos don’t prove independence."
+ ],
+ [
+  "Learn to sell and negotiate",
+  "Competence creates value; communication helps you capture it."
+ ],
+ [
+  "Choose your environment carefully",
+  "People, employers and habits can speed you up or wreck your progress."
+ ],
+ [
+  "Play the long game",
+  "Don’t risk your future because someone online got rich in six months."
+ ]
+];
+const D={
+ "rules": RULES,
+ "pages": {
+  "life": {
+   "t": "Zero → One",
+   "k": "The foundation",
+   "d": "Adapt to the economic environment, understand the system, and become someone who performs regardless of it. You can’t control politics, inflation or the family you were born into. You can control your skills, money, mobility and ability to create value.",
+   "s": [
+    {
+     "h": "Six pillars",
+     "m": 1,
+     "c": [
+      [
+       "01 · High-value skills",
+       "Become difficult to replace."
+      ],
+      [
+       "02 · Income",
+       "Get paid for solving real problems."
+      ],
+      [
+       "03 · Financial discipline",
+       "Keep, protect and allocate your money."
+      ],
+      [
+       "04 · Ownership",
+       "Build assets, businesses and leverage."
+      ],
+      [
+       "05 · Mobility",
+       "Never depend on one market or opportunity."
+      ],
+      [
+       "06 · Health & discipline",
+       "Preserve your ability to perform for decades."
+      ]
+     ],
+     "n": "You don’t need to master all six at once. They are the structure of your long-term strategy."
+    },
+    {
+     "h": "Phase 1 — Become economically valuable",
+     "q": "Your Master’s is not the final asset. Your ability to solve expensive problems is.",
+     "p": "A diploma helps you get the interview; competence decides what happens after. Aim for: civil engineer + structural understanding + BIM + data/automation + communication + commercial thinking. Few people combine them all.",
+     "c": [
+      [
+       "A. Core engineering",
+       "Structural behavior, load paths, materials, foundations, reinforced concrete, methods, drawings, codes, site execution."
+      ],
+      [
+       "B. Digital engineering",
+       "Revit, BIM, AutoCAD, Excel, analysis software, quantity takeoff, automation, Python."
+      ],
+      [
+       "C. Communication",
+       "Technical English, professional French, reports, presentations, negotiation."
+      ],
+      [
+       "D. Commercial thinking",
+       "Cost, budgets, contracts, deadlines, risk, project management, what clients pay for."
+      ]
+     ],
+     "t": {
+      "h": [
+       "Skill",
+       "Priority",
+       "Target"
+      ],
+      "r": [
+       [
+        "Civil/structural engineering",
+        "Critical",
+        "Strong technical foundation"
+       ],
+       [
+        "Revit/BIM",
+        "Critical",
+        "Professional project capability"
+       ],
+       [
+        "AutoCAD",
+        "High",
+        "Fast, precise drafting"
+       ],
+       [
+        "Excel",
+        "Critical",
+        "Calculations, budgets, analysis"
+       ],
+       [
+        "Structural software",
+        "High",
+        "Model, analyze, verify"
+       ],
+       [
+        "English",
+        "Critical",
+        "International professional level"
+       ],
+       [
+        "French",
+        "High",
+        "Strong professional communication"
+       ],
+       [
+        "Python",
+        "Medium → High",
+        "Automate repetitive tasks"
+       ],
+       [
+        "Project management",
+        "High",
+        "Time, cost, people"
+       ],
+       [
+        "Negotiation/sales",
+        "High",
+        "Capture the value you create"
+       ]
+      ]
+     },
+     "n": "Don’t collect certificates. Build things that prove you can work."
+    },
+    {
+     "h": "Phase 2 — Get income early",
+     "p": "Your first goal isn’t the dream job. It’s to enter the system and start earning while your market value rises. Develop three channels progressively.",
+     "c": [
+      [
+       "Channel 1 · Employment",
+       "Experience, income, references and access to real projects."
+      ],
+      [
+       "Channel 2 · Services",
+       "CAD drafting, BIM modeling, quantity takeoff, documentation, calculations within your competence."
+      ],
+      [
+       "Channel 3 · Digital assets",
+       "Templates, engineering tools, educational products, content, systems that sell repeatedly."
+      ]
+     ],
+     "m": 1,
+     "n": "Employment isn’t slavery and entrepreneurship isn’t automatically freedom. A bad business can make you poorer than a good job."
+    },
+    {
+     "h": "Phase 3 — How money works",
+     "p": "Your first goal is not to look rich. It is to become financially difficult to destroy.",
+     "c": [
+      [
+       "Earn",
+       "Create value and generate income."
+      ],
+      [
+       "Keep",
+       "Spend less than you earn."
+      ],
+      [
+       "Protect",
+       "Emergency reserves; avoid fragility."
+      ],
+      [
+       "Invest",
+       "Assets that grow or produce income."
+      ],
+      [
+       "Own",
+       "Businesses, equity, productive assets, IP."
+      ]
+     ],
+     "m": 1,
+     "l": [
+      "Avoid unnecessary debt.",
+      "Don’t buy things to impress people.",
+      "Keep an emergency fund and know where every significant amount goes.",
+      "Learn investing before risking real money; avoid speculative trading as your main strategy.",
+      "Don’t let lifestyle grow as fast as income."
+     ],
+     "n": "Savings buy options: leave a bad employer, survive a gap, invest in a skill, move when an opportunity appears."
+    },
+    {
+     "h": "Phase 4 — Build assets, not only a salary",
+     "p": "A salary has a ceiling and so does your time. Move gradually from selling hours to building assets. You don’t skip Level 1; you avoid staying there forever.",
+     "c": [
+      [
+       "Level 1 · Labor",
+       "You work, you get paid."
+      ],
+      [
+       "Level 2 · Specialized labor",
+       "Expertise, reputation, higher-value projects."
+      ],
+      [
+       "Level 3 · Systems",
+       "Processes, recurring clients, automation, products, content."
+      ],
+      [
+       "Level 4 · Ownership",
+       "Businesses, equity, IP, investments, productive property."
+      ]
+     ],
+     "m": 1,
+     "l": [
+      "Reusable Revit families and BIM libraries",
+      "Quantity takeoff templates and verified Excel calculators",
+      "CAD/BIM services and construction documentation systems",
+      "Engineering education, technical content, tools for construction pros",
+      "Eventually a consultancy, subject to local licensing"
+     ],
+     "q": "What problem repeatedly costs people money, time or frustration, and how could I solve it better than the alternatives?"
+    },
+    {
+     "h": "Phase 5 — International mobility",
+     "p": "Mobility is leverage: the ability to access opportunities beyond your immediate environment. Construction, infrastructure and BIM exist in many economies.",
+     "c": [
+      [
+       "Languages",
+       "English and French; add another only if it opens real doors."
+      ],
+      [
+       "Qualifications",
+       "Master’s, certifications, portfolio, specialized expertise."
+      ],
+      [
+       "International access",
+       "Scholarships, jobs, research, remote work, networks."
+      ],
+      [
+       "Digital capability",
+       "Work with clients and businesses across borders."
+      ]
+     ],
+     "l": [
+      "Judge opportunities by net salary after tax, cost of living and housing",
+      "Ability to save, career progression, degree recognition",
+      "Visa conditions, long-term residency, quality of life, real demand for your skills"
+     ],
+     "n": "A $5,000 salary can leave you less free than $2,500 elsewhere. The goal is a strong real financial position, not a number on paper."
+    },
+    {
+     "h": "Phase 6 — Health & discipline",
+     "t": {
+      "h": [
+       "Area",
+       "Standard"
+      ],
+      "r": [
+       [
+        "Sleep",
+        "Consistent, sufficient sleep"
+       ],
+       [
+        "Physical activity",
+        "Strength training and regular movement"
+       ],
+       [
+        "Nutrition",
+        "Eat to support energy and health"
+       ],
+       [
+        "Focus",
+        "Daily deep, uninterrupted work"
+       ],
+       [
+        "Mental control",
+        "Reduce compulsive consumption and distractions"
+       ],
+       [
+        "Faith and values",
+        "A clear moral framework and purpose"
+       ],
+       [
+        "Recovery",
+        "Rest without guilt or constant stimulation"
+       ]
+      ]
+     },
+     "q": "Discipline is executing a reasonable plan consistently, even when motivation disappears, without destroying yourself."
+    },
+    {
+     "h": "Stage 1 — Before graduation",
+     "x": [
+      "Finish your Master’s strongly",
+      "Become competent in Revit and core engineering tools",
+      "Improve technical English and professional French",
+      "Build 3–5 serious engineering projects for a portfolio",
+      "Learn Excel properly; begin practical Python automation",
+      "Create a professional CV and LinkedIn profile",
+      "Apply for internships, jobs, research positions, scholarships",
+      "Start tracking your money"
+     ]
+    },
+    {
+     "h": "Stage 2 — First 1–2 years after graduation",
+     "x": [
+      "Get your first meaningful professional experience",
+      "Learn how projects are executed, not just studied",
+      "Observe the problems companies repeatedly face",
+      "Develop a marketable specialization",
+      "Save a portion of every income",
+      "Test one side service without sacrificing your career",
+      "Build connections through competence, not desperation"
+     ]
+    },
+    {
+     "h": "Stage 3 — Years 2–4",
+     "x": [
+      "Move toward higher-value work",
+      "Negotiate better pay or switch strategically",
+      "Develop a specialized service with paying clients",
+      "Build a digital product or small business around a real problem",
+      "Grow savings and start a sensible investment strategy",
+      "Pursue international opportunities when the return justifies the move"
+     ]
+    },
+    {
+     "h": "Stage 4 — Years 4–5 and beyond",
+     "x": [
+      "Develop a consultancy, company or scalable service",
+      "Create systems others can operate",
+      "Invest consistently and intelligently",
+      "Develop assets not dependent on your labor",
+      "Become selective about jobs because you have alternatives",
+      "Work toward freedom to choose where, how and with whom you work"
+     ]
+    },
+    {
+     "h": "Weekly development allocation",
+     "t": {
+      "h": [
+       "Focus",
+       "Share of development time"
+      ],
+      "r": [
+       [
+        "Master’s / engineering",
+        "60%"
+       ],
+       [
+        "Career skills / portfolio",
+        "20%"
+       ],
+       [
+        "Business / income experiments",
+        "10%"
+       ],
+       [
+        "Financial education",
+        "5%"
+       ],
+       [
+        "Networking / opportunities",
+        "5%"
+       ]
+      ]
+     },
+     "n": "Percentages cover intentional development time, not your whole life. Don’t sacrifice your primary qualification to chase five secondary opportunities."
+    },
+    {
+     "h": "Seven rules",
+     "c": RULES,
+     "m": 1
+    },
+    {
+     "h": "The mindset shift",
+     "p": "The world is unfair: people start with different families, money, passports and networks. Acknowledging it is realistic. You can still choose how to react.",
+     "c": [
+      [
+       "Reactive",
+       "“The system is unfair. I can’t succeed without what they had.” Focuses on what cannot be controlled."
+      ],
+      [
+       "Strategic",
+       "“What skills, resources, relationships and opportunities can I develop to improve my position?” Focuses on what can be controlled or influenced legitimately."
+      ]
+     ],
+     "n": "Being strategic doesn’t mean accepting injustice. You can vote, advocate and demand accountability, but don’t let frustration eat the time you need to build your life."
+    },
+    {
+     "h": "Your mission",
+     "q": "Become valuable. Become financially stable. Become mobile. Build ownership.",
+     "l": [
+      "Finish your Master’s degree properly",
+      "Become genuinely good at civil engineering",
+      "Master Revit/BIM and strong technical software skills",
+      "Improve English and professional communication",
+      "Secure your first meaningful professional experience",
+      "Learn to earn beyond employment",
+      "Save, invest and eventually own productive assets",
+      "Keep your health, faith, character and discipline intact"
+     ],
+     "n": "You’re not trying to impress people at 25. You’re building a position that gives you more choices at 30, 35 and 40. Learn the system, position yourself within it, build your value, and earn enough independence that your life isn’t controlled by it."
+    }
+   ]
+  }
+ },
+ "lib": [
+  [
+   "Engineering",
+   "MIT OpenCourseWare",
+   "Free university civil and structural engineering courses.",
+   "https://ocw.mit.edu"
+  ],
+  [
+   "Engineering",
+   "Eurocodes portal",
+   "Official EU structural design codes and guidance.",
+   "https://eurocodes.jrc.ec.europa.eu"
+  ],
+  [
+   "Engineering",
+   "PMI",
+   "Project management standards and certifications.",
+   "https://www.pmi.org"
+  ],
+  [
+   "Software",
+   "Autodesk: BIM for construction management",
+   "Free introductory BIM course.",
+   "https://www.autodesk.com/learn/ondemand/course/introduction-to-bim-for-construction-management"
+  ],
+  [
+   "Software",
+   "Autodesk: construction estimating and takeoffs",
+   "Revit schedules, quantities and cost estimating.",
+   "https://www.autodesk.com/learn/ondemand/course/construction-estimating"
+  ],
+  [
+   "Software",
+   "Autodesk: Forma Preconstruction in 90 minutes",
+   "Takeoff and estimating workflow.",
+   "https://www.autodesk.com/learn/ondemand/course/learn-forma-preconstruction-in-90-minutes"
+  ],
+  [
+   "Software",
+   "Autodesk Education",
+   "Free student licenses for Revit and AutoCAD.",
+   "https://www.autodesk.com/education/edu-software/overview"
+  ],
+  [
+   "Software",
+   "Bonsai BIM",
+   "Free open-source BIM and IFC authoring.",
+   "https://bonsaibim.org"
+  ],
+  [
+   "Software",
+   "Automate the Boring Stuff",
+   "Free Python book for automating repetitive work.",
+   "https://automatetheboringstuff.com"
+  ],
+  [
+   "Software",
+   "Excel training",
+   "Microsoft’s official Excel help and training.",
+   "https://support.microsoft.com/excel"
+  ],
+  [
+   "Languages",
+   "BBC Learning English",
+   "Free lessons and professional English practice.",
+   "https://www.bbc.co.uk/learningenglish"
+  ],
+  [
+   "Languages",
+   "IELTS",
+   "Official test information.",
+   "https://ielts.org"
+  ],
+  [
+   "Languages",
+   "TV5Monde Apprendre",
+   "Free French learning with video.",
+   "https://apprendre.tv5monde.com"
+  ],
+  [
+   "Languages",
+   "France Éducation international",
+   "Official DELF, DALF and TCF information.",
+   "https://www.france-education-international.fr"
+  ],
+  [
+   "Money",
+   "Khan Academy Finance",
+   "Free financial literacy lessons.",
+   "https://www.khanacademy.org/college-careers-more/financial-literacy"
+  ],
+  [
+   "Money",
+   "Bogleheads Wiki",
+   "Plain-language long-term investing principles.",
+   "https://www.bogleheads.org"
+  ],
+  [
+   "Money",
+   "Numbeo",
+   "Compare cost of living between cities.",
+   "https://www.numbeo.com/cost-of-living/"
+  ],
+  [
+   "Mobility",
+   "Campus France",
+   "Study and scholarships in France.",
+   "https://www.campusfrance.org"
+  ],
+  [
+   "Mobility",
+   "DAAD",
+   "German scholarships and programs.",
+   "https://www.daad.de/en/"
+  ],
+  [
+   "Mobility",
+   "Chevening",
+   "UK scholarships for master’s study.",
+   "https://www.chevening.org"
+  ],
+  [
+   "Mobility",
+   "Erasmus+",
+   "European study and training mobility.",
+   "https://erasmus-plus.ec.europa.eu"
+  ],
+  [
+   "Mobility",
+   "EURAXESS",
+   "Research jobs and funding across Europe.",
+   "https://euraxess.ec.europa.eu"
+  ],
+  [
+   "Mobility",
+   "LinkedIn",
+   "Profile and professional network.",
+   "https://www.linkedin.com"
+  ],
+  [
+   "Business",
+   "Startup School",
+   "Free founder curriculum from Y Combinator.",
+   "https://www.startupschool.org"
+  ],
+  [
+   "Business",
+   "Gumroad",
+   "Sell templates and digital products globally.",
+   "https://gumroad.com"
+  ],
+  [
+   "Books",
+   "The Psychology of Money",
+   "Morgan Housel: behavior and financial outcomes."
+  ],
+  [
+   "Books",
+   "Atomic Habits",
+   "James Clear: build consistent systems."
+  ],
+  [
+   "Books",
+   "Deep Work",
+   "Cal Newport: focus in a distracted world."
+  ],
+  [
+   "Books",
+   "The Mom Test",
+   "Rob Fitzpatrick: validate ideas before building."
+  ],
+  [
+   "Books",
+   "Never Split the Difference",
+   "Chris Voss: practical negotiation."
+  ],
+  [
+   "Books",
+   "$100M Offers",
+   "Alex Hormozi: build offers people want."
+  ],
+  [
+   "Books",
+   "Zero to One",
+   "Peter Thiel: build something new, not a copy."
+  ]
+ ]
+};

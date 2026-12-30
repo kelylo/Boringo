@@ -1,0 +1,27 @@
+# Boringo v1.001 — Complete Knowledge Reference
+
+## Brand Messaging
+- **Show up for what matters.**
+- **Turn meaningful goals into consistent action.**
+- **Whatever you're working toward, keep showing up.**
+
+## Founder Story
+Boringo started with a simple problem: wanting to do better wasn't the same as actually showing up. Connecting small daily actions — even five push-ups — to concrete targets, deadlines, and the people or promises that genuinely mattered made ordinary effort feel meaningful. Informed by James Clear's *Atomic Habits*, Boringo turns intention into steady daily execution without guilt or clutter.
+
+## Navigation (4 Tabs)
+1. **Today (`/`):** Active target spine, days remaining, live analog watch face, single Next Action hero card, remaining today actions, gentle recovery banner after missed days.
+2. **Plan (`/plan`):** Target editor (multiple targets for Premium/Pro), vertical milestones list with 1-click BOBO breakdown, and daily/scheduled actions (`1 action = 1 tick`).
+3. **Progress (`/progress`):** Target pacing, consistency calendar, "Who you showed up for" motivator summary and editor, 6-month trend, 30-second weekly reflection, and single-message Share Cards.
+4. **Settings (`/settings`):** Four clean groups — Account & Plan, Target/Motivators/Reminders, Sharing & Appearance, and Data/Ads/About.
+
+## Plans
+- **Free:** 1 active target, motivators, 1-tap ticking, offline local BOBO + standard cloud AI (8/day), Ring share card, Web Push reminders, and tasteful clearly-labelled AdSense on Today & Progress.
+- **Premium:** Ad-free everywhere, up to 5 active targets, all 3 share card styles (Ring, Glass, Editorial), Snap & Plan photo breakdowns, and Paid AI enhanced reasoning (40/day).
+- **Pro:** Everything in Premium plus unlimited targets, voice transcription, web research, and Paid AI deep reasoning (120/day).
+
+## Contact & Policies
+- Website: https://boringo.pages.dev/
+- Operator: Southern Cross Digital (Australia)
+- Email: niyonsabakevin15@gmail.com
+- Privacy: https://boringo.pages.dev/privacy.html
+- Terms: https://boringo.pages.dev/terms.html

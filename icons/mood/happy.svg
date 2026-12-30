@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 12 96 96" fill="none">
+  <defs>
+    <radialGradient id="b" cx="0.34" cy="0.22" r="0.88">
+      <stop offset="0%" stop-color="#F4FF9B"/>
+      <stop offset="48%" stop-color="#D6FF00"/>
+      <stop offset="100%" stop-color="#6FE043"/>
+    </radialGradient>
+    <radialGradient id="h" cx="0.36" cy="0.18" r="0.46">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.54"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path d="M60 18 C74 18, 84 26.5, 86.5 38 C97 40.5, 103.5 50, 102.5 60.5 C103.5 72, 96 82, 84.5 84.5 C80.5 94.5, 71.5 100.5, 60 100.5 C48.5 100.5, 39.5 94.5, 35.5 84.5 C24 82, 16.5 72, 17.5 60.5 C16.5 50, 23 40.5, 33.5 38 C36 26.5, 46 18, 60 18 Z" fill="url(#b)"/>
+  <path d="M60 18 C74 18, 84 26.5, 86.5 38 C97 40.5, 103.5 50, 102.5 60.5 C103.5 72, 96 82, 84.5 84.5 C80.5 94.5, 71.5 100.5, 60 100.5 C48.5 100.5, 39.5 94.5, 35.5 84.5 C24 82, 16.5 72, 17.5 60.5 C16.5 50, 23 40.5, 33.5 38 C36 26.5, 46 18, 60 18 Z" fill="url(#h)" stroke="#0A0B0A" stroke-width="4.2" stroke-linejoin="round"/>
+  <path d="M42.5 62.5 Q50.5 46.5 58.5 62.5" fill="none" stroke="#0A0B0A" stroke-width="7.4" stroke-linecap="round"/><path d="M63.5 62.5 Q71.5 46.5 79.5 62.5" fill="none" stroke="#0A0B0A" stroke-width="7.4" stroke-linecap="round"/><path d="M96 16 L98.6 22.8 L105.4 25.4 L98.6 28 L96 34.8 L93.4 28 L86.6 25.4 L93.4 22.8 Z" fill="#0A0B0A"/>
+</svg>

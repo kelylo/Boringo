@@ -1,0 +1,22 @@
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Logs & temporary test artifacts
+*.log
+*.err
+*.out
+*.err.txt
+*.out.txt
+*.metadata.json
+node_modules/
+
+# Local secrets (NEVER commit secrets!)
+.dev.vars
+.env
+.env.*
+wrangler.toml.local
