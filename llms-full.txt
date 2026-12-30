@@ -1,4 +1,4 @@
-# Boringo v1.001 — Complete Knowledge Reference
+# Boringo v1.002 — Complete Knowledge Reference
 
 ## Brand Messaging
 - **Show up for what matters.**
@@ -15,9 +15,9 @@ Boringo started with a simple problem: wanting to do better wasn't the same as a
 4. **Settings (`/settings`):** Four clean groups — Account & Plan, Target/Motivators/Reminders, Sharing & Appearance, and Data/Ads/About.
 
 ## Plans
-- **Free:** 1 active target, motivators, 1-tap ticking, offline local BOBO + standard cloud AI (8/day), Ring share card, Web Push reminders, and tasteful clearly-labelled AdSense on Today & Progress.
-- **Premium:** Ad-free everywhere, up to 5 active targets, all 3 share card styles (Ring, Glass, Editorial), Snap & Plan photo breakdowns, and Paid AI enhanced reasoning (40/day).
-- **Pro:** Everything in Premium plus unlimited targets, voice transcription, web research, and Paid AI deep reasoning (120/day).
+- **Free:** 1 active target, motivators, 1-tap ticking, offline local BOBO + standard cloud AI (10/day), Ring share card, Web Push & in-app reminders, and tasteful clearly-labelled AdSense on Today & Progress.
+- **Pro (Recommended):** Ad-free everywhere, up to 5 active targets, all 3 share card styles (Ring, Glass, Editorial), and higher BOBO allowance (40/day).
+- **Premium:** Everything in Pro plus unlimited targets, Snap & Plan photo breakdowns, voice transcription, web research, and highest BOBO allowance (120/day).
 
 ## Contact & Policies
 - Website: https://boringo.pages.dev/

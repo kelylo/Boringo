@@ -2,7 +2,7 @@
 
 > Show up for what matters. Turn meaningful goals into consistent action — whatever you're working toward, keep showing up.
 
-Boringo v1.001 is a calm commitment and daily execution progressive web app (PWA) operated by Southern Cross Digital (Australia). It connects meaningful targets, deadlines, and personal motivators to simple daily actions (1 action = 1 tick), independent Web Push reminders, single-message share cards, and **BOBO** — an AI commitment assistant offering offline local execution plus Paid AI advanced reasoning on Premium and Pro plans.
+Boringo v1.002 is a calm commitment and daily execution progressive web app (PWA) operated by Southern Cross Digital (Australia). It connects meaningful targets, deadlines, and personal motivators to simple daily actions (1 action = 1 tick), independent Web Push and in-app reminders, scrollbar-free single-message share cards, and **BOBO** — an AI commitment assistant with Free, Pro, and Premium plans.
 
 Official website: https://boringo.pages.dev/
 Operator: Southern Cross Digital (Australia)
@@ -11,7 +11,7 @@ Contact: niyonsabakevin15@gmail.com
 ## Key Pages
 - [Boringo App](https://boringo.pages.dev/): Launch the installable PWA on iOS, Android, Windows, macOS, and Linux.
 - [About & Founder Story](https://boringo.pages.dev/about.html): Why Boringo exists, how it works, and Free/Premium/Pro plans.
-- [Visual Identity](https://boringo.pages.dev/brand.html): Boringo v1.001 palette, typography, and mascot moods.
+- [Visual Identity](https://boringo.pages.dev/brand.html): Boringo v1.002 palette, typography, and mascot moods.
 - [Privacy Policy](https://boringo.pages.dev/privacy.html): Data storage, free-tier ads, AI processing, and account deletion.
 - [Terms of Service](https://boringo.pages.dev/terms.html): Usage rules and service ownership.
 
@@ -21,5 +21,5 @@ Contact: niyonsabakevin15@gmail.com
 - **Unified Plan & Milestones:** Combine milestones and recurring/scheduled actions in one clean vertical workspace.
 - **Progress & Earned Sharing:** Track consistency pacing, "never miss twice" recovery, motivator impact, and shareable Ring, Glass, and Editorial cards.
 - **Independent Web Push Reminders:** Calm morning anchors, evening check-ins, and quiet hours.
-- **BOBO AI Assistant:** Offline local intent engine for everyone; Free standard cloud AI; **Premium** Paid AI enhanced reasoning + Snap & Plan; **Pro** Paid AI deep reasoning + Voice transcription + Web research.
+- **BOBO AI Assistant:** Offline local intent engine for everyone; Free standard cloud AI (10/day); **Pro** ad-free with higher allowance (40/day); **Premium** unlimited targets, Snap & Plan, Voice transcription, Web research, and highest allowance (120/day).
 - **Google & Email Sync:** Start in Guest mode offline and sync cleanly across devices.

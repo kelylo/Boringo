@@ -1,6 +1,6 @@
-// Boringo v3.0 — Progress Screen (Zero Gym/Strength clutter)
-// Target pacing -> Consistency rhythm & month dots -> "Who you showed up for" motivators (inline editor)
-// -> 6-month trend -> 30-sec Weekly Reflection -> Primary Share Progress card -> Free-only AdSense.
+// Boringo v1.002 — Progress Screen
+// Target pacing + Real Drift & Pace Radar + Full month calendar + Motivators ("Who you showed up for")
+// + 6-month trend + 30-sec Weekly Check-in + Earned Share Card + Free-only AdSense.
 import { a as pal, e as areaChart } from "./charts.js";
 import {
   Aa as confirmBox,
@@ -22,6 +22,9 @@ import {
   ia as buzz,
   ja as today,
   lc as xActiveTarget,
+  rc as xDriftInsights,
+  ic as xGetTier,
+  Na as openPlanSheet,
   va as toast,
 } from "./store.js";
 
@@ -39,17 +42,12 @@ export default function mountProgress(root) {
   let saveTimer = null;
 
   function render() {
-    const state = getState();
-    const ds = today();
-    const st = monthStats(state, curMonth, ds);
-    const tgt = xActiveTarget();
-    const left = tgt?.date ? daysLeft(tgt.date) : null;
-    const isThisMonth = curMonth === monthKey(ds);
-    const list = getCircle().people || [];
-    const refl = BC.g("refl", {});
-    const wkKey = ds.slice(0, 7) + "-w" + Math.ceil(+ds.slice(8) / 7);
+    const state = getState(), ds = today(), st = monthStats(state, curMonth, ds);
+    const tgt = xActiveTarget(), left = tgt?.date ? daysLeft(tgt.date) : null;
+    const isThisMonth = curMonth === monthKey(ds), list = getCircle().people || [];
+    const refl = BC.g("refl", {}), wkKey = ds.slice(0, 7) + "-w" + Math.ceil(+ds.slice(8) / 7);
+    const drift = xDriftInsights(state, ds), tier = xGetTier();
 
-    // 6-month spark series
     const hist = [];
     for (let i = 0, mk = monthKey(ds); i < 6; i++, mk = prevMonth(mk)) {
       const m = monthStats(state, mk, ds);
@@ -66,14 +64,11 @@ export default function mountProgress(root) {
     }).join("")}</div>`;
 
     const motStats = (st.people || []).filter((p) => p.need || p.done);
-    const paceLabel = (st.days.rate ?? 0) >= 75 ? "On pace" : (st.days.rate ?? 0) >= 45 ? "Building rhythm" : "Fresh start";
 
     root.innerHTML = `
       <header class="ph">
         <h1>Progress</h1>
-        <div class="row" style="margin:0;gap:8px">
-          <button type="button" class="btn sm" data-share-streak="1">${BC.ico("share")}Share progress</button>
-        </div>
+        <button type="button" class="btn sm" data-share-streak="1">${BC.ico("share")}Share progress</button>
       </header>
 
       <div class="pr3-grid">
@@ -83,15 +78,25 @@ export default function mountProgress(root) {
               <div>
                 <small class="eyebrow">${tgt ? esc(tgt.title) : "CONSISTENCY"}</small>
                 <h2>${st.days.rate ?? 0}% showed up</h2>
-                <p class="note" style="margin:4px 0 0">${left !== null ? `${left} days left · ` : ""}${paceLabel} · ${st.days.active} active days in ${monthLabel(curMonth)}</p>
+                <p class="note" style="margin:4px 0 0">${left !== null ? `${left} days left · ` : ""}${drift.pace} · ${st.days.active} active days in ${monthLabel(curMonth)}</p>
               </div>
-              <span class="pill ok">${paceLabel}</span>
+              <span class="pill ok">${esc(drift.pace)}</span>
             </div>
             <div class="pr3-stats">
               <div><b>${st.days.best || 0}</b><small>Best streak</small></div>
               <div><b>${st.tasks.ticks || 0}</b><small>Actions done</small></div>
               <div><b>${st.days.doubles || 0}</b><small>Missed twice</small></div>
             </div>
+          </article>
+
+          <article class="card pr3-radar">
+            <div class="ch"><h3>Drift &amp; Pace Radar</h3><span class="pill${tier === "free" ? "" : " ok"}">${tier === "free" ? "Preview" : tier.toUpperCase()}</span></div>
+            <div class="pr3-rgrid">
+              <div><small>28-day rhythm</small><b>${drift.rate}%</b></div>
+              <div><small>Strongest day</small><b>${drift.strongest ? esc(drift.strongest.name.slice(0, 3)) + " (" + drift.strongest.rate + "%)" : "Building…"}</b></div>
+              <div><small>Watch out for</small><b>${drift.weakest ? esc(drift.weakest.name.slice(0, 3)) + " (" + drift.weakest.rate + "%)" : "Steady"}</b></div>
+            </div>
+            ${tier === "free" ? `<button type="button" class="lnk" data-a="plans" style="margin-top:8px">Unlock deep weekly trend reports in Pro &rarr;</button>` : `<p class="note" style="margin:8px 0 0">${drift.recovered} explicit recoveries/skips recorded across the last 28 days.</p>`}
           </article>
 
           <article class="card">
@@ -103,58 +108,25 @@ export default function mountProgress(root) {
             ${st.empty ? `<p class="note" style="text-align:center;margin:14px 0">Nothing ticked in ${monthLabel(curMonth)} yet. Every completed action builds your record here.</p>` : calHtml}
           </article>
 
-          ${hist.length > 1 ? `
-            <article class="card">
-              <div class="ch"><h3>Consistency trend</h3><small class="mu">Last ${hist.length} months</small></div>
-              ${areaChart([{ v: hist.map((m) => m.ticks.rate ?? 0), c: "var(--c2)" }], hist.map((m) => monthLabel(m.month).slice(0, 3)), [], { h: 140, label: "Monthly completion", unit: "% done" })}
-            </article>
-          ` : ""}
+          ${hist.length > 1 ? `<article class="card"><div class="ch"><h3>Consistency trend</h3><small class="mu">Last ${hist.length} months</small></div>${areaChart([{ v: hist.map((m) => m.ticks.rate ?? 0), c: "var(--c2)" }], hist.map((m) => monthLabel(m.month).slice(0, 3)), [], { h: 140, label: "Monthly completion", unit: "% done" })}</article>` : ""}
         </div>
 
         <div class="pr3-col">
           <article class="card">
             <div class="ch"><h3>Who you showed up for</h3><small class="mu">${list.length} added</small></div>
-            ${motStats.length ? `
-              <div class="pr3-mots">
-                ${motStats.map((m, i) => `
-                  <div class="pr3-mrow">
-                    <span class="pr3-mname"><i class="igdot" style="background:${pal(i)}"></i>${esc(m.name)}</span>
-                    <div class="t3-bar sm"><i style="width:${m.rate ?? 0}%;background:${pal(i)}"></i></div>
-                    <b>${m.done}</b>
-                  </div>
-                `).join("")}
-              </div>
-            ` : `<p class="note" style="margin:0 0 12px">Add someone or something meaningful below — 1 action credits all linked motivators without duplicate ticks.</p>`}
+            ${motStats.length ? `<div class="pr3-mots">${motStats.map((m, i) => `<div class="pr3-mrow"><span class="pr3-mname"><i class="igdot" style="background:${pal(i)}"></i>${esc(m.name)}</span><div class="t3-bar sm"><i style="width:${m.rate ?? 0}%;background:${pal(i)}"></i></div><b>${m.done}</b></div>`).join("")}</div>` : `<p class="note" style="margin:0 0 12px">Add someone or something meaningful below — 1 action credits all linked motivators without duplicate ticks.</p>`}
             <form id="motadd" autocomplete="off" class="pr3-madd">
-              <div class="mot-add-row">
-                <input class="in" id="mnm" maxlength="40" placeholder="Add a motivator (person, goal, promise)" required aria-label="Motivator name">
-                <button type="submit" class="btn sm">Add</button>
-              </div>
+              <div class="mot-add-row"><input class="in" id="mnm" maxlength="40" placeholder="Add a motivator (person, goal, promise)" required aria-label="Motivator name"><button type="submit" class="btn sm">Add</button></div>
               <input class="in mot-what" id="mwh" maxlength="160" placeholder="Why it matters (optional)" aria-label="Why it matters">
             </form>
-            ${list.length ? `
-              <div class="mot-list" style="margin-top:12px">
-                ${list.map((p) => `
-                  <div class="mot-row" data-pid="${esc(p.id)}">
-                    <span class="mot-av" aria-hidden="true">${esc((p.name || "?").trim()[0].toUpperCase())}</span>
-                    <div class="mot-fields">
-                      <input class="in mot-name" data-f="name" value="${esc(p.name)}" maxlength="40" aria-label="Motivator name">
-                      <input class="in mot-note" data-f="what" value="${esc(p.what || "")}" maxlength="160" placeholder="Optional note" aria-label="Note">
-                    </div>
-                    <button type="button" class="ib sm mot-del" data-a="delp" data-v="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">${BC.ico("trash")}</button>
-                  </div>
-                `).join("")}
-              </div>
-            ` : ""}
+            ${list.length ? `<div class="mot-list" style="margin-top:12px">${list.map((p) => `<div class="mot-row" data-pid="${esc(p.id)}"><span class="mot-av" aria-hidden="true">${esc((p.name || "?").trim()[0].toUpperCase())}</span><div class="mot-fields"><input class="in mot-name" data-f="name" value="${esc(p.name)}" maxlength="40" aria-label="Motivator name"><input class="in mot-note" data-f="what" value="${esc(p.what || "")}" maxlength="160" placeholder="Optional note" aria-label="Note"></div><button type="button" class="ib sm mot-del" data-a="delp" data-v="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">${BC.ico("trash")}</button></div>`).join("")}</div>` : ""}
           </article>
 
           <article class="card">
             <h3 style="margin:0 0 6px">Weekly check-in</h3>
             <p class="note" style="margin:0 0 8px">30 seconds: what helped you show up this week?</p>
             <textarea class="in" id="pr-refl" rows="2" maxlength="300" placeholder="Write one honest sentence...">${esc(refl[wkKey] || "")}</textarea>
-            <div class="row" style="margin-top:8px;justify-content:flex-end">
-              <button type="button" class="btn sm o" data-a="saverefl">Save note</button>
-            </div>
+            <div class="row" style="margin-top:8px;justify-content:flex-end"><button type="button" class="btn sm o" data-a="saverefl">Save note</button></div>
           </article>
         </div>
       </div>
@@ -166,30 +138,23 @@ export default function mountProgress(root) {
 
   on(root, "click", async (ev) => {
     if (ev.target.closest("[data-share-streak]")) { openShareSheet(); return; }
-    const b = ev.target.closest("[data-a]");
-    if (!b) return;
+    const b = ev.target.closest("[data-a]"); if (!b) return;
     const a = b.dataset.a, v = b.dataset.v;
+    if (a === "plans") return openPlanSheet();
     if (a === "pm") { curMonth = prevMonth(curMonth); render(); return; }
     if (a === "nm" && curMonth < monthKey(today())) { curMonth = nextMonth(curMonth); render(); return; }
     if (a === "saverefl") {
       const txt = root.querySelector("#pr-refl")?.value.trim().slice(0, 300) || "";
-      const ds = today();
-      const wkKey = ds.slice(0, 7) + "-w" + Math.ceil(+ds.slice(8) / 7);
-      const next = { ...BC.g("refl", {}), [wkKey]: txt };
-      BC.st("refl", next);
-      buzz(8);
-      toast("Reflection saved");
-      return;
+      const ds = today(), wkKey = ds.slice(0, 7) + "-w" + Math.ceil(+ds.slice(8) / 7);
+      BC.st("refl", { ...BC.g("refl", {}), [wkKey]: txt });
+      buzz(8); toast("Reflection saved"); return;
     }
     if (a === "delp") {
-      const cur = getCircle().people || [];
-      const target = cur.find((p) => p.id === v);
-      if (!target) return;
+      const cur = getCircle().people || [], target = cur.find((p) => p.id === v); if (!target) return;
       if (!await confirmBox({ title: "Remove motivator?", text: `“${target.name}” will be removed. Your completed action history stays safe.`, ok: "Remove", danger: true })) return;
       const prev = cur.slice();
       put("circle", { id: "circle", people: cur.filter((p) => p.id !== v) });
-      buzz(8);
-      toast(`Removed ${target.name}`, { label: "Undo", fn: () => { put("circle", { id: "circle", people: prev }); render(); } });
+      buzz(8); toast(`Removed ${target.name}`, { label: "Undo", fn: () => { put("circle", { id: "circle", people: prev }); render(); } });
       render();
     }
   });
@@ -197,22 +162,16 @@ export default function mountProgress(root) {
   on(root, "submit", (ev) => {
     if (ev.target.id !== "motadd") return;
     ev.preventDefault();
-    const cur = getCircle().people || [];
-    if (cur.length >= 24) return toast("Up to 24 motivators");
-    const nm = root.querySelector("#mnm")?.value.trim().slice(0, 40) || "";
-    const wh = root.querySelector("#mwh")?.value.trim().slice(0, 160) || "";
+    const cur = getCircle().people || []; if (cur.length >= 24) return toast("Up to 24 motivators");
+    const nm = root.querySelector("#mnm")?.value.trim().slice(0, 40) || "", wh = root.querySelector("#mwh")?.value.trim().slice(0, 160) || "";
     if (!nm) return;
     put("circle", { id: "circle", people: [...cur, { id: "p" + xId(), name: nm, what: wh }] });
-    buzz(10);
-    toast(`Added ${nm}`);
-    render();
+    buzz(10); toast(`Added ${nm}`); render();
   });
 
   on(root, "input", (ev) => {
-    const row = ev.target.closest?.(".mot-row");
-    if (!row) return;
-    const pid = row.dataset.pid, fld = ev.target.dataset.f;
-    if (!pid || !fld) return;
+    const row = ev.target.closest?.(".mot-row"); if (!row) return;
+    const pid = row.dataset.pid, fld = ev.target.dataset.f; if (!pid || !fld) return;
     const val = ev.target.value;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
@@ -221,9 +180,7 @@ export default function mountProgress(root) {
     }, 450);
   });
 
-  cleanups.push(onSync(() => {
-    if (!document.querySelector("#sheet[open]") && !document.activeElement?.closest?.("#motadd,.mot-row,#pr-refl")) render();
-  }));
+  cleanups.push(onSync(() => { if (!document.querySelector("#sheet[open]") && !document.activeElement?.closest?.("#motadd,.mot-row,#pr-refl")) render(); }));
   render();
   refreshShell?.();
   return () => cleanups.forEach((fn) => fn());

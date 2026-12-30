@@ -1,8 +1,8 @@
-# Boringo v1.001
+# Boringo v1.002
 
 > **Show up for what matters.** Turn meaningful goals into consistent action — whatever you're working toward, keep showing up.
 
-Boringo is a calm, liquid-glass Progressive Web App (PWA) for turning meaningful commitments into daily action. Built on Cloudflare Pages, D1, and Workers with offline-first local storage, independent Web Push reminders, editorial share cards, and **BOBO** — a commitment-focused AI companion with tiered Paid AI reasoning for **Premium** and **Pro** members.
+Boringo is a calm, liquid-glass Progressive Web App (PWA) for turning meaningful commitments into daily action. Built on Cloudflare Pages, D1, and Workers with offline-first local storage, independent Web Push & in-app reminders, scrollbar-free editorial share cards, and **BOBO** — a commitment-focused AI companion with clear **Free**, **Pro** *(Recommended)*, and **Premium** plans.
 
 ## Architecture Overview
 
@@ -11,24 +11,23 @@ Boringo is a calm, liquid-glass Progressive Web App (PWA) for turning meaningful
 - **Scheduled reminders worker:** `timer-worker/boringo-timer-worker.js`.
 - **Strategy, Blueprint & Release Docs:** `docs/`.
 
-## Navigation & Core Loop (v1.001)
+## Navigation & Core Loop (v1.002)
 
-1. **Today (`/`)** — Active Target countdown, personal "why" motivator line, iconic Analog Watch Face, single **Next Action** hero card (`1 action = 1 tick`), calm *"Never miss twice"* recovery.
-2. **Plan (`/plan`)** — Active Target editor (multiple targets for Premium/Pro), clean vertical Milestones list (1-click BOBO breakdown), and scheduled Daily Actions with optional motivator dedication tags.
-3. **Progress (`/progress`)** — Target pacing, consistency calendar, *"Who you showed up for"* motivator summary, 6-month trajectory, weekly reflection, and single-message Share Cards (`Ring`, `Glass`, `Editorial`).
-4. **Settings (`/settings`)** — Consolidated into 4 clean groups: **Account & Plan**, **Target, Motivators & Reminders**, **Sharing & Appearance**, and **Data, Ads & About**.
+1. **Today (`/`)** — Active Target countdown, personal "why" motivator line, iconic Analog Watch Face, red **Needs recovery** strip for missed/overdue actions (`Done`, `Do today`, `Skip`), single **Next Action** hero card (`1 action = 1 tick` with tactile burst & 1-tap Undo), and **Coming up** preview.
+2. **Plan (`/plan`)** — Active Target editor (multiple targets for Pro/Premium), status filter chips (`All` · `Today` · `Upcoming` · `Missed` · `Completed`), optional deadlines, vertical Milestones list, and scheduled Daily Actions with motivator dedication tags.
+3. **Progress (`/progress`)** — Target pacing, **Drift & Pace Radar**, consistency calendar, *"Who you showed up for"* motivator summary, 6-month trajectory, weekly reflection, and scrollbar-free Share Cards (`Ring`, `Glass`, `Editorial`).
+4. **Settings (`/settings`)** — Consolidated into 4 clean groups: **Account & Plan**, **Target, Motivators & Reminders** (separate Internal & External alert tests), **Sharing & Appearance** (tick click sound toggle), and **Data, Ads & About**.
 
 ## Plans & AI Tiers
 
-| Feature | Free | Premium | Pro |
+| Feature | Free | Pro *(Recommended)* | Premium |
 |---|---|---|---|
 | Core commitment loop (1 action = 1 tick) | 1 active target | Up to 5 active targets | Unlimited active targets |
 | Offline-first + Local Bobo | Included | Included | Included |
-| Web Push reminders & Sync | Included | Included | Included |
+| Web Push + in-app reminders & Sync | Included | Included | Included |
 | Share Cards | `Ring` | `Ring`, `Glass`, `Editorial` | `Ring`, `Glass`, `Editorial` |
 | Advertising | Respectful AdSense on Today & Progress | **Ad-free everywhere** | **Ad-free everywhere** |
-| Cloud BOBO AI | Lightweight model (`8/day`) | **Paid AI** enhanced reasoning (`40/day`) | **Paid AI** deep reasoning (`120/day`) |
-| Snap & Plan / Voice / Research | — | Snap & Plan | Snap & Plan + Voice + Web Research |
+| Cloud BOBO AI | Lightweight model (`10/day`) | Higher allowance (`40/day`) | Highest allowance (`120/day`) + Snap, Voice & Research |
 
 ## Cloudflare Environment Secrets (Set in Dashboard — Never Commit)
 

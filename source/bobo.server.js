@@ -24,9 +24,9 @@ var BO_CAT = /*@EXERCISES*/ [],
   boReady = (e) => { let k = boKeys(e, !0); return !!(k.groq || k.grok || k.gemini); },
   boModel = (e, p, tier = "free") => {
     if (p === "groq") return e.GROQ_MODEL || "openai/gpt-oss-120b";
-    if (p === "grok") return (tier === "pro" || tier === "premium") ? (e.PAID_GROK_MODEL || e.GROK_MODEL || "grok-3") : (e.GROK_MODEL || "grok-3-mini");
-    if (tier === "pro") return e.PRO_GEMINI_MODEL || e.PAID_GEMINI_MODEL || "gemini-3.5-pro";
-    if (tier === "premium") return e.PAID_GEMINI_MODEL || e.GEMINI_MODEL || "gemini-3.5-flash";
+    if (p === "grok") return (tier === "premium" && e.PAID_GROK_API_KEY) ? (e.PAID_GROK_MODEL || "grok-3") : (tier === "pro" && e.PAID_GROK_API_KEY) ? (e.PAID_GROK_MODEL || "grok-3-mini") : (e.GROK_MODEL || "grok-3-mini");
+    if (tier === "premium" && e.PAID_GEMINI_API_KEY) return e.PAID_GEMINI_MODEL || "gemini-3.5-flash";
+    if (tier === "pro" && e.PAID_GEMINI_API_KEY) return e.PRO_GEMINI_MODEL || e.GEMINI_MODEL || "gemini-3.5-flash-lite";
     return e.GEMINI_MODEL || "gemini-3.5-flash-lite";
   },
   boId = () => ce().slice(0, 24),
@@ -977,7 +977,7 @@ async function boUndo(e, o, id) {
 function boSystem(S2, page, tierInfo) {
   let d = S2.d(), p = d.prefs.profile || {}, ctx = S2.get("prefs", "context") || {}, day = boDayView(S2, S2.today), next = [...Array(8)].map((_, i) => A(S2.today, i)).map((x) => `${BO_D[st(x)]} ${x}`).join(", ");
   let prefsLine = [ctx.wake_time ? `wake ${ctx.wake_time}` : "", ctx.sleep_time ? `sleep ${ctx.sleep_time}` : "", ctx.priorities?.length ? `priorities: ${ctx.priorities.join(", ")}` : "", ctx.notes ? `notes: ${ctx.notes}` : ""].filter(Boolean).join("; ");
-  let tierNote = tierInfo?.tier === "pro" ? "Mode: Pro Paid AI (deep reasoning, strategic planning, thorough clarity)." : tierInfo?.tier === "premium" ? "Mode: Premium Paid AI (enhanced reasoning, goal breakdowns)." : "Mode: Standard (concise, focused action help).";
+  let tierNote = tierInfo?.tier === "premium" ? "Mode: Premium (deep reasoning, full goal analysis, strategic planning)." : tierInfo?.tier === "pro" ? "Mode: Pro (enhanced planning, pace insights, milestone breakdowns)." : "Mode: Free (concise, practical action help).";
   return `You are BOBO, the calm personal commitment companion inside Boringo.
 Boringo helps people show up for what matters: turn meaningful goals into consistent daily action by connecting each target and deadline to personal motivators ("who or what this is for").
 One core rule: 1 completed action counts as 1 completed action, regardless of how many motivators are linked to it. Never suggest gym logging or Telegram — Boringo is focused on meaningful commitments, daily actions, milestones, progress, and web push reminders.
@@ -1009,7 +1009,7 @@ async function boTurn(e, o, q, say = () => {}) {
   if (rid.length < 8) throw boErr("Missing message id.");
   let tierInfo = await getUserTier(e, o);
   if (!boReady(e)) throw boErr("BOBO isn\u2019t switched on yet.", 503, { code: "off" });
-  if (img && !tierInfo.allowSnap) throw boErr("Snap & Plan is included with Premium and Pro. Upgrade in Settings → Account & Plan to unlock it.", 403, { code: "tier" });
+  if (img && !tierInfo.allowSnap) throw boErr("Snap & Plan photo breakdowns are included with Boringo Premium. Upgrade anytime in Settings → Account & Plan.", 403, { code: "tier" });
   if (img && !boGeminiKey(e, tierInfo.allowPaidAi)) throw boErr("Snap & Plan needs a Gemini API key configured.", 503, { code: "off" });
   let [S2, old] = await Promise.all([
     boLoad(e, o),
@@ -1025,7 +1025,7 @@ async function boTurn(e, o, q, say = () => {}) {
   } else {
     let lim = tierInfo.limit, u = await e.DB.prepare("INSERT INTO bobo_usage (day, key, n) VALUES (?, ?, 1) ON CONFLICT(day, key) DO UPDATE SET n = n + 1 RETURNING n").bind(boDay(), "u:" + o).first(),
       m = await e.DB.prepare("SELECT count(*) AS n FROM bobo_msgs WHERE owner = ? AND role = 'user' AND at > ?").bind(o, now - 6e4).first();
-    if (u.n > lim) throw boErr(tierInfo.tier === "free" ? `You\u2019ve used all ${lim} Free AI messages for today. Local offline actions still work anytime, or upgrade to Premium / Pro for Paid AI reasoning.` : `That\u2019s ${lim} messages today on your ${tierInfo.tier === "pro" ? "Pro" : "Premium"} plan. BOBO resets tomorrow.`, 429, { code: "limit" });
+    if (u.n > lim) throw boErr(tierInfo.tier === "free" ? `You\u2019ve used all ${lim} Free AI messages for today. Local offline actions still work anytime, or explore Pro & Premium in Settings.` : `That\u2019s ${lim} messages today on your ${tierInfo.tier === "premium" ? "Premium" : "Pro"} plan. BOBO resets tomorrow.`, 429, { code: "limit" });
     if (m.n >= 8) throw boErr("One moment, that\u2019s a lot of messages in a minute.", 429, { code: "limit" });
     conv = q.conv ? (await e.DB.prepare("SELECT id FROM bobo_convs WHERE id = ? AND owner = ?").bind(String(q.conv), o).first())?.id : null;
     if (q.conv && !conv && src === "app") throw boErr("That conversation no longer exists.", 404, { code: "gone" });
@@ -1173,7 +1173,7 @@ async function boApi(e, o, path, req, url, ctx) {
   if (path === "/transcribe") {
     if (!(await boConsent(e, o))) throw boErr("BOBO needs your OK first.", 403, { code: "consent" });
     let trV = await getUserTier(e, o);
-    if (!trV.allowVoice) throw boErr("Voice transcription is included with Boringo Pro. Upgrade in Settings → Account & Plan.", 403, { code: "tier" });
+    if (!trV.allowVoice) throw boErr("Voice transcription is included with Boringo Premium. Upgrade anytime in Settings → Account & Plan.", 403, { code: "tier" });
     if (!(await isSignedInOwner(e, o))) await boThrottle(e, req, "tr", 60);
     let data = String(x.audio || "").replace(/^data:[^;]+;base64,/, "");
     if (!data || data.length < 40) throw boErr("No audio received.");

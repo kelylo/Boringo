@@ -1,9 +1,6 @@
-// Boringo v3.0 — Settings (4 Clean Groups)
-// Group 1: Account & Plan (Google/Email, Free/Premium/Pro with Paid AI)
-// Group 2: Target, Motivators & Reminders (Independent Web Push, Rest days)
-// Group 3: Sharing & Appearance
-// Group 4: Data, Ads (Free users only) & About (Founder Story)
-// Zero Telegram, zero Gym/Workout toggles, zero Gumroad.
+// Boringo v1.002 — Settings (4 Clean Groups)
+// Distinct Internal (in-app) vs External (Web Push) notification controls + Tick sound toggle
+// Tier order: Free < Pro (Recommended) < Premium (Top). Zero Telegram, zero Gym, zero Gumroad.
 import {
   K as xGet,
   Sb as xRem,
@@ -53,6 +50,7 @@ import {
   ic as xGetTier,
   lc as xActiveTarget,
   mc as xSaveTargets,
+  tc as xSendLocalTest,
 } from "./store.js";
 
 export default function mountSettings(root) {
@@ -64,12 +62,7 @@ export default function mountSettings(root) {
 
   const api = async (path, opts = {}) => {
     const tok = getTok();
-    const res = await fetch("/api" + path, {
-      method: opts.method || "GET",
-      cache: "no-store",
-      headers: { "content-type": "application/json", ...(tok ? { authorization: "Bearer " + tok } : {}) },
-      body: opts.body ? JSON.stringify(opts.body) : undefined,
-    });
+    const res = await fetch("/api" + path, { method: opts.method || "GET", cache: "no-store", headers: { "content-type": "application/json", ...(tok ? { authorization: "Bearer " + tok } : {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(d.error || "Something went wrong. Try again.");
     return d;
@@ -83,17 +76,14 @@ export default function mountSettings(root) {
   const pavHtml = (name) => { const av = curAvatar(), ini = esc((String(name || "").trim()[0] || "B").toUpperCase()); return av ? `<span class="pav has-img"><img class="avimg" src="${esc(av)}" alt="" referrerpolicy="no-referrer"></span>` : `<span class="pav">${ini}</span>`; };
   const tile = (sec, icon, title, sub, cls = "") => `<button type="button" class="stile${cls ? " " + cls : ""}" data-open="${sec}"><span class="sti">${BC.ico(icon)}</span><span class="stt"><b>${title}</b><small>${sub}</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
 
-  const tierLabel = (t) => t === "pro" ? "Pro · Deep Reasoning AI" : t === "premium" ? "Premium · Paid AI & Ad-Free" : "Free · Core + light ads";
+  const tierLabel = (t) => t === "premium" ? "Premium · Deep AI & Unlimited" : t === "pro" ? "Pro · Ad-Free & Pace Radar" : "Free · Core + light ads";
 
   function render() {
-    const pf = getPrefs();
-    const u0 = meInfo || xAuthInfo() || {};
-    const signed = !!(isSignedIn() && (u0.signedIn ?? true));
-    const tier = xGetTier();
-    const name = g("name", "") || u0.name || "";
+    const pf = getPrefs(), u0 = meInfo || xAuthInfo() || {}, signed = !!(isSignedIn() && (u0.signedIn ?? true));
+    const tier = xGetTier(), name = g("name", "") || u0.name || "";
     const themeLbl = { auto: "Automatic", light: "Light", dark: "Dark" }[g("theme", "auto")] || "Automatic";
     const sizeLbl = { s: "Small", m: "Medium", l: "Large" }[g("size", "m")] || "Medium";
-    const pushLbl = pushSupported() ? (perm === "on" ? "Enabled" : perm === "denied" ? "Blocked" : "Off") : "Unavailable";
+    const pushLbl = pushSupported() ? (perm === "on" ? "Device + in-app on" : perm === "denied" ? "In-app on · Device blocked" : "In-app on · Device off") : "In-app on";
     const mCount = (getCircle()?.people || []).length;
     const offDays = Object.keys(pf.rest || {}).filter((d) => d >= today()).sort();
     const tgt = xActiveTarget();
@@ -115,18 +105,18 @@ export default function mountSettings(root) {
           </div>
           ${signed ? '<button type="button" class="btn sm o" data-open="account">Manage</button>' : '<button type="button" class="btn sm" data-a="auth">Sign in</button>'}
         </div>
-        ${BC.canInstall() ? `<div class="acct-inst"><button type="button" class="btn sm wide" data-a="inst">Install Boringo on this device</button></div>` : (isIOS && !(matchMedia("(display-mode:standalone)").matches || navigator.standalone === true) ? `<p class="note" style="margin:10px 0 0;font-size:.82rem">Tip: Tap Share &rarr; <b>Add to Home Screen</b> for full-screen &amp; reminders.</p>` : "")}
+        ${BC.canInstall() ? `<div class="acct-inst"><button type="button" class="btn sm wide" data-a="inst">Install Boringo on this device</button></div>` : (isIOS && !(matchMedia("(display-mode:standalone)").matches || navigator.standalone === true) ? `<p class="note" style="margin:10px 0 0;font-size:.82rem">Tip: Tap Share &rarr; <b>Add to Home Screen</b> for full-screen &amp; external alerts.</p>` : "")}
       </section>
 
       <section class="sgrp"><small class="sgrp-h">Account &amp; Plan</small><div class="stiles">
-        ${tile("plan", "bolt", "Plan & Paid AI", tierLabel(tier), tier !== "free" ? "on" : "")}
+        ${tile("plan", "bolt", "Plans (Free · Pro · Premium)", tierLabel(tier), tier !== "free" ? "on" : "")}
         ${tile("account", "users", "Account & Sync", signed ? (u0.email || "Google & Email") : "Sign in to sync across devices", signed ? "on" : "")}
       </div></section>
 
       <section class="sgrp"><small class="sgrp-h">Target, Motivators &amp; Reminders</small><div class="stiles">
         ${tile("profile", "compass", "Target & Rhythm", tgt ? `${esc(tgt.title)}${tgt.date ? " · " + fmtDate(tgt.date) : ""}` : "Set your active target")}
         ${tile("motivators", "flag", "Motivators", mCount ? `${mCount} added · 1 action = 1 tick` : "Add who or what drives you")}
-        ${tile("reminders", "bell", "Reminders", `Web Push alerts · ${pushLbl}`, perm === "on" ? "on" : "")}
+        ${tile("reminders", "bell", "Reminders", pushLbl, perm === "on" ? "on" : "")}
         ${tile("schedule", "calendar", "Rest days", offDays.length ? `${offDays.length} upcoming` : "Weekly free day & breaks")}
       </div></section>
 
@@ -138,7 +128,7 @@ export default function mountSettings(root) {
       <section class="sgrp"><small class="sgrp-h">Data, Ads &amp; About</small><div class="stiles">
         ${tile("data", "gear", "Backup & Privacy", "Export, restore, or delete data")}
         ${adsEnabled() && !isAdFree() ? tile("ads", "info", "Ads & Privacy", ({ p: "Interest-based (Free plan)", n: "General ads only (Free plan)" }[getConsent()] || "Manage preference")) : ""}
-        ${tile("about", "info", "About Boringo", "v1.001, Founder Story, Privacy, Terms")}
+        ${tile("about", "info", "About Boringo", "v1.002, Founder Story, Privacy, Terms")}
       </div></section>
     `;
     if (openSec) openSection(openSec, true);
@@ -156,34 +146,25 @@ export default function mountSettings(root) {
         <div class="srow"><span><b>Profile photo</b><small>${curAvatar() ? "Circular photo set" : "Using initials"}</small></span><button type="button" class="btn sm o" data-a="avatar">Edit</button></div>
         <div class="srow"><span><b>Google</b><small>${u0.hasGoogle ? "Connected" : "Not linked"}</small></span>${u0.hasGoogle ? '<span class="pill ok">On</span>' : gCid ? '<button type="button" class="btn sm o" data-a="glink">Link</button>' : '<span class="pill">Unavailable</span>'}</div>
         <div class="srow"><span><b>Email &amp; password</b><small>${u0.email ? esc(u0.email) : "No email added"}</small></span><button type="button" class="btn sm o" data-a="pwedit">${u0.hasPassword ? "Change" : "Set"}</button></div>
-      </div>
-      <div class="row" style="margin-top:12px"><button type="button" class="btn sm o danger" data-a="signout">Sign out</button></div>`;
+      </div><div class="row" style="margin-top:12px"><button type="button" class="btn sm o danger" data-a="signout">Sign out</button></div>`;
     }
     if (sec === "profile") {
       const tgt = xActiveTarget() || { title: "", why: "", date: "", start: today() };
       return `${field("f-name", "Your name", g("name", ""), "text", 'autocomplete="given-name" maxlength="40"')}
       <h4>Active target</h4>
       ${field("f-dlabel", "Target title", tgt.title, "text", 'maxlength="60"')}
-      <label class="l" for="f-goal">Why it matters</label>
-      <textarea class="in" id="f-goal" rows="2" maxlength="160" placeholder="Who or what this commitment is for">${esc(tgt.why || "")}</textarea>
+      <label class="l" for="f-goal">Why it matters</label><textarea class="in" id="f-goal" rows="2" maxlength="160" placeholder="Who or what this commitment is for">${esc(tgt.why || "")}</textarea>
       <div class="g2"><div>${field("f-start", "Start", tgt.start || today(), "date")}</div><div>${field("f-date", "Target date", tgt.date || "", "date")}</div></div>
-      <h4>Daily rhythm</h4>
-      <div class="rhythm-grid">
-        <label>Wake-up<input class="in tm" type="time" id="ctx-wake" value="${esc(xGet("prefs", "context")?.wake_time || "")}"></label>
-        <label>Sleep<input class="in tm" type="time" id="ctx-sleep" value="${esc(xGet("prefs", "context")?.sleep_time || "")}"></label>
-      </div>`;
+      <h4>Daily rhythm</h4><div class="rhythm-grid"><label>Wake-up<input class="in tm" type="time" id="ctx-wake" value="${esc(xGet("prefs", "context")?.wake_time || "")}"></label><label>Sleep<input class="in tm" type="time" id="ctx-sleep" value="${esc(xGet("prefs", "context")?.sleep_time || "")}"></label></div>`;
     }
     if (sec === "motivators") {
       const list = getCircle()?.people || [];
-      return list.length
-        ? `<div class="mot-chips">${list.map((a) => `<span class="mot-chip"><b>${esc(a.name)}</b>${a.what ? `<small>${esc(a.what)}</small>` : ""}</span>`).join("")}</div><p class="note">1 action = 1 tick, automatically crediting all linked motivators.</p><div class="row"><a class="btn wide" href="/progress">Manage in Progress</a></div>`
-        : `<p class="note" style="margin-top:0">No motivators yet. Add someone or something meaningful to dedicate your daily actions to.</p><div class="row"><a class="btn wide" href="/progress">Add a motivator</a></div>`;
+      return list.length ? `<div class="mot-chips">${list.map((a) => `<span class="mot-chip"><b>${esc(a.name)}</b>${a.what ? `<small>${esc(a.what)}</small>` : ""}</span>`).join("")}</div><p class="note">1 action = 1 tick, automatically crediting all linked motivators.</p><div class="row"><a class="btn wide" href="/progress">Manage in Progress</a></div>` : `<p class="note" style="margin-top:0">No motivators yet. Add someone or something meaningful to dedicate your daily actions to.</p><div class="row"><a class="btn wide" href="/progress">Add a motivator</a></div>`;
     }
     if (sec === "schedule") {
       return `<h4 style="margin-top:0">Weekly free day</h4>
       <div class="chiprow wrap">${["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"].map((d, i) => `<button type="button" data-a="wfree" data-v="${i}" aria-pressed="${pf.free === i}">${d}</button>`).join("")}<button type="button" data-a="wfree" data-v="-1" aria-pressed="${pf.free === -1}">None</button></div>
-      <h4>Days off</h4>
-      <p class="note" style="margin:0 0 8px">Travel, illness, or rest. Days off never count as missed.</p>
+      <h4>Days off</h4><p class="note" style="margin:0 0 8px">Travel, illness, or rest. Days off never count as missed.</p>
       <div class="qpick">${[["Today", 0, 0], ["Tomorrow", 1, 1], ["Next 3 days", 0, 2], ["Next 7 days", 0, 6]].map(([l, a, b]) => `<button type="button" data-a="restq" data-v="${a}|${b}">${l}</button>`).join("")}</div>
       <div class="g2"><div>${field("rf", "From", "", "date")}</div><div>${field("rt", "To", "", "date")}</div></div>
       <div class="row"><button type="button" class="btn sm" data-a="rest">Save days off</button>${offDays.length ? `<button type="button" class="btn sm o" data-a="restclr">Clear ${offDays.length}</button>` : ""}</div>
@@ -191,8 +172,10 @@ export default function mountSettings(root) {
     }
     if (sec === "reminders") {
       const n = getNudge(pf), r = pf.remind || {};
-      return `<h4 style="margin-top:0">App reminders (Web Push)</h4>
-      <div class="chans">${pushSupported() ? (perm === "denied" ? `<div class="chan"><span class="sti">${BC.ico("bell")}</span><span><b>This device</b><small>Blocked in browser settings.</small></span></div>` : `<label class="chan"><span class="sti">${BC.ico("bell")}</span><span><b>This device</b><small>${perm === "on" ? "Enabled" : "Off · tap to enable"}</small></span><input type="checkbox" id="pson"${perm === "on" ? " checked" : ""}><i class="tg" aria-hidden="true"></i></label>`) : `<div class="chan"><span class="sti">${BC.ico("bell")}</span><span><b>This device</b><small>${isIOS ? "Add Boringo to your Home Screen first for iPhone alerts." : "Not supported in this browser."}</small></span></div>`}</div>
+      return `<h4 style="margin-top:0">Internal alerts (in-app)</h4>
+      <div class="chans"><div class="chan"><span class="sti">${BC.ico("bell")}</span><span><b>Inside Boringo</b><small>Always active — shows in the bell &amp; as live banners.</small></span><button type="button" class="btn sm o" data-a="inapptest">Test</button></div></div>
+      <h4>External device alerts (Web Push)</h4>
+      <div class="chans">${pushSupported() ? (perm === "denied" ? `<div class="chan"><span class="sti">${BC.ico("bell")}</span><span><b>This device</b><small>Blocked in browser settings. Enable Notifications in site permissions.</small></span></div>` : `<label class="chan"><span class="sti">${BC.ico("bell")}</span><span><b>This device</b><small>${perm === "on" ? "Enabled · works when Boringo is closed" : "Off · tap to enable"}</small></span><input type="checkbox" id="pson"${perm === "on" ? " checked" : ""}><i class="tg" aria-hidden="true"></i></label>`) : `<div class="chan"><span class="sti">${BC.ico("bell")}</span><span><b>This device</b><small>${isIOS ? "On iPhone/iPad: Share → Add to Home Screen first to unlock Web Push." : "Not supported in this browser."}</small></span></div>`}</div>
       ${pMsg ? `<p class="rmsg ${pMsg.startsWith("✓") ? "ok" : "warn"}">${esc(pMsg)}</p>` : ""}
       <h4>Timing</h4>
       <div class="srows">
@@ -206,7 +189,7 @@ export default function mountSettings(root) {
       <h4>Custom reminders</h4>
       <div class="remlist">${xList("reminder").filter((rm) => !rm.arch && rm.title).map((rm) => `<div class="remrow"><span><b>${esc(rm.title)}</b><small>${esc(rm.at)} · ${rm.on ? fmtDate(rm.on) : "Every day"}</small></span><button type="button" class="ib sm" data-a="rmdel" data-v="${esc(rm.id)}" aria-label="Delete reminder">&times;</button></div>`).join("") || '<p class="note" style="margin:2px 0">No custom reminders yet.</p>'}</div>
       <div class="remadd"><input class="in full" id="rm-title" maxlength="80" placeholder="Reminder title"><input class="in" id="rm-date" type="date" value="${today()}"><input class="in tm" id="rm-time" type="time" value="09:00"><select class="in" id="rm-rep"><option value="once">One time</option><option value="daily">Every day</option></select><button class="btn sm" type="button" data-a="rmadd">Add</button></div>
-      <div class="row">${perm === "on" ? '<button type="button" class="btn sm o" data-a="ptest">Send test</button><button type="button" class="btn sm" data-a="ptestd">Test in 30s</button>' : ""}<button type="button" class="lnk" data-a="rdef">Reset times</button></div>`;
+      <div class="row" style="flex-wrap:wrap;gap:8px">${perm === "on" ? '<button type="button" class="btn sm o" data-a="ptest">Send device test</button><button type="button" class="btn sm" data-a="ptestd">Test in 30s (closed app)</button>' : ""}<button type="button" class="lnk" data-a="rdef">Reset times</button></div>`;
     }
     if (sec === "share") {
       const sp = xSharePrefs(), url = sp.slug && sp.enabled ? `${location.origin}/s/${sp.slug}` : "", curMsg = sp.customMsg || sp.presets[sp.preset].text;
@@ -219,16 +202,15 @@ export default function mountSettings(root) {
       </div>
       ${url ? `<div class="sh-linkbox"><code>${esc(url.replace(/^https?:\/\//, ""))}</code><button type="button" class="btn o sm" data-a="shcopy">Copy</button></div>` : ""}
       <label class="l" for="sh-set-fmt">Default social format</label><select class="in" id="sh-set-fmt">${fmtOpts}</select>
-      <label class="l" for="sh-set-msg">Sharing message</label>
-      <textarea class="in" id="sh-set-msg" rows="3" maxlength="360">${esc(curMsg)}</textarea>
+      <label class="l" for="sh-set-msg">Sharing message</label><textarea class="in" id="sh-set-msg" rows="3" maxlength="360">${esc(curMsg)}</textarea>
       <div class="row end" style="margin-top:10px"><button type="button" class="btn sm" data-a="shsavemsg">Save message</button></div>`;
     }
     if (sec === "look") {
-      return `<label class="l">Theme</label>${seg("theme", [["auto", "Automatic"], ["light", "Light"], ["dark", "Dark"]], "auto")}<label class="l">Text size</label>${seg("size", [["s", "Small"], ["m", "Medium"], ["l", "Large"]], "m")}<label class="l">Two-finger zoom</label>${seg("zoom", [["off", "Off"], ["on", "On"]], "off")}`;
+      return `<label class="l">Theme</label>${seg("theme", [["auto", "Automatic"], ["light", "Light"], ["dark", "Dark"]], "auto")}<label class="l">Text size</label>${seg("size", [["s", "Small"], ["m", "Medium"], ["l", "Large"]], "m")}<label class="l">Tick click sound</label>${seg("sound", [["on", "On"], ["off", "Off"]], "on")}<label class="l">Two-finger zoom</label>${seg("zoom", [["off", "Off"], ["on", "On"]], "off")}`;
     }
     if (sec === "data") {
       return `<div class="srows">
-        <button type="button" class="srow" data-a="ex"><span><b>Save a backup</b><small>Download a JSON copy of all your records (including legacy history)</small></span><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
+        <button type="button" class="srow" data-a="ex"><span><b>Save a backup</b><small>Download a JSON copy of all your records</small></span><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
         <label class="srow"><span><b>Restore backup</b><small>Load a previously saved JSON backup</small></span><input type="file" id="im" accept="application/json" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg></label>
         ${getTok() ? '<button type="button" class="srow danger" data-a="wipe"><span><b>Delete my account</b><small>Permanently remove all saved cloud records</small></span><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' : ""}
         <button type="button" class="srow danger" data-a="reset"><span><b>Reset this device</b><small>${signed ? "Your signed-in account stays safe" : "Clears local data on this device"}</small></span><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></svg></button>
@@ -236,11 +218,11 @@ export default function mountSettings(root) {
     }
     if (sec === "ads") {
       const c = getConsent();
-      return `<p class="note" style="margin-top:0">Free users see one calm, clearly labelled sponsored card near the bottom of Today and Progress — never inside onboarding, Plan, ticking, or BOBO. Upgrade to Premium or Pro to remove ads and unlock Paid AI.</p>
+      return `<p class="note" style="margin-top:0">Free users see one calm, clearly labelled sponsored card near the bottom of Today and Progress — never inside onboarding, Plan, ticking, or BOBO. Upgrade to Pro or Premium to go ad-free.</p>
       <div class="srows">${[["p", "Ads matched to broad interests", "Supports free access"], ["n", "General ads only", "Non-personalized"]].map(([v, t, s]) => `<button type="button" class="srow" data-a="adc" data-v="${v}"><span><b>${t}</b><small>${s}</small></span>${c === v ? '<svg class="ic" viewBox="0 0 24 24" style="color:var(--ok)"><path d="M5 12.5l4.5 4.5L19 7"/></svg>' : ""}</button>`).join("")}</div>
-      <div class="row" style="margin-top:12px"><button type="button" class="btn wide" data-open="plan">Go ad-free + unlock Paid AI</button></div>`;
+      <div class="row" style="margin-top:12px"><button type="button" class="btn wide" data-open="plan">Explore Pro &amp; Premium</button></div>`;
     }
-    return `<div class="about">${BC.face("happy", "lg")}<b>Boringo v1.001</b><small>Show up for what matters.</small></div>
+    return `<div class="about">${BC.face("happy", "lg")}<b>Boringo v1.002</b><small>Show up for what matters.</small></div>
     <div class="srows">
       <a class="srow" href="/about.html"><span><b>Founder Story &amp; About</b><small>Why Boringo exists</small></span><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></a>
       <a class="srow" href="/brand.html"><span><b>Visual Identity</b><small>Colors, typography &amp; mascot moods</small></span><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></a>
@@ -256,15 +238,12 @@ export default function mountSettings(root) {
     if (refreshOnly && dlg.contains(document.activeElement) && document.activeElement.matches("input:not([type=checkbox]),textarea")) return;
     openSec = sec;
     const s = openSheet(TITLES[sec] || "Settings", bodyFor(sec), handleClick);
-    s.dataset.sec = sec;
-    s.onchange = handleChange;
-    s.oninput = handleInput;
+    s.dataset.sec = sec; s.onchange = handleChange; s.oninput = handleInput;
     s.addEventListener("close", () => { if (s.dataset.sec === sec) { openSec = null; history.replaceState(null, "", location.pathname); } }, { once: true });
     if (!refreshOnly) history.replaceState(null, "", "#" + sec);
   }
 
   const patchPrefs = (fn) => { const p = getPrefs(); put("prefs", { ...p, id: "prefs", ...fn(p) }); };
-
   function saveReminders() {
     const ck = (id) => q("#" + id)?.checked;
     const ld = q("#r-lead")?.value || "0";
@@ -285,21 +264,17 @@ export default function mountSettings(root) {
     if (id === "pson") {
       (async () => {
         pMsg = "";
-        try { ev.target.checked ? (await pushOn(), pMsg = "✓ Alerts enabled on this device.") : await pushOff(); }
+        try { ev.target.checked ? (await pushOn(), pMsg = "✓ Device alerts enabled.") : await pushOff(); }
         catch (err) { pMsg = err?.skipped ? "" : err?.denied ? "Blocked in browser settings. Allow Notifications in site settings." : err.message; }
-        perm = await pushPerm();
-        render();
-      })();
-      return;
+        perm = await pushPerm(); render();
+      })(); return;
     }
     if (id === "im") {
       const f = ev.target.files[0]; if (!f) return;
       if (f.size > 5 * 1024 * 1024) { ev.target.value = ""; return toast("That backup file is too large."); }
       f.text().then(async (txt) => {
         try {
-          const d = JSON.parse(txt);
-          if (!d || typeof d !== "object") throw new Error("bad");
-          ev.target.value = "";
+          const d = JSON.parse(txt); if (!d || typeof d !== "object") throw new Error("bad"); ev.target.value = "";
           if (!await confirmBox({ title: "Restore backup?", text: "Data on this device will be replaced with this backup.", ok: "Restore", danger: true })) return;
           if (d.bc1) localStorage.setItem("bc1", JSON.stringify(d.bc1));
           if (d.bc2) localStorage.setItem("bc2", JSON.stringify(d.bc2));
@@ -315,8 +290,7 @@ export default function mountSettings(root) {
     if (["f-dlabel", "f-goal", "f-start", "f-date"].includes(id)) {
       const cur = xActiveTarget() || { id: "main", title: "", why: "", start: today(), date: "", active: true };
       const next = { ...cur, title: q("#f-dlabel")?.value ?? cur.title, why: q("#f-goal")?.value ?? cur.why, start: q("#f-start")?.value || cur.start, date: q("#f-date")?.value ?? cur.date };
-      clearTimeout(window.__pt);
-      window.__pt = setTimeout(() => { xSaveTargets([next], next.id); render(); }, 450);
+      clearTimeout(window.__pt); window.__pt = setTimeout(() => { xSaveTargets([next], next.id); render(); }, 450);
     }
   }
 
@@ -325,19 +299,14 @@ export default function mountSettings(root) {
   async function handleClick(ev) {
     const segBtn = ev.target.closest(".seg[data-k] button");
     if (segBtn) {
-      const k = segBtn.parentNode.dataset.k;
-      st(k, segBtn.dataset.v);
+      const k = segBtn.parentNode.dataset.k; st(k, segBtn.dataset.v);
       if (k === "theme" || k === "size") { st("pat", Date.now()); applyLook(); }
-      BC.ap?.();
-      qa("button", segBtn.parentNode).forEach((b) => b.setAttribute("aria-pressed", b === segBtn));
-      buzz(6);
-      render();
-      return;
+      BC.ap?.(); qa("button", segBtn.parentNode).forEach((b) => b.setAttribute("aria-pressed", b === segBtn));
+      buzz(6); render(); return;
     }
     const open = ev.target.closest("[data-open]");
     if (open) return open.dataset.open === "plan" ? openPlanSheet() : openSection(open.dataset.open);
-    const b = ev.target.closest("[data-a]");
-    if (!b) return;
+    const b = ev.target.closest("[data-a]"); if (!b) return;
     const a = b.dataset.a, v = b.dataset.v;
     if (a === "shopen") return openShareSheet();
     if (a === "shcopy") { const sp = xSharePrefs(), url = sp.slug && sp.enabled ? `${location.origin}/s/${sp.slug}` : ""; if (!url) return; try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch { toast(url); } return; }
@@ -352,8 +321,13 @@ export default function mountSettings(root) {
     if (a === "rest") { const f = q("#rf").value, t = q("#rt").value || f; if (!f || t < f) return toast("Pick a start date"); const o = { ...(getPrefs().rest || {}) }; for (let d = f, i = 0; d <= t && i < 120; d = addDays(d, 1), i++) o[d] = 1; st("off", o); patchPrefs(() => ({ rest: o })); toast("Rest days saved"); render(); return; }
     if (a === "restclr") { const o = {}; for (const d in getPrefs().rest || {}) if (d < today()) o[d] = 1; st("off", o); patchPrefs(() => ({ rest: o })); render(); return; }
     if (a === "rdef") { patchPrefs((p) => ({ remind: { am: true, amAt: "08:00", pm: true, pmAt: "20:30", tasks: true, due: true, chan: "push" }, nudge: { ...getNudge(p), tasks: true, due: true, miss: true } })); toast("Default times restored"); openSection("reminders"); return; }
-    if (a === "ptest") { try { const r = await pushTest(); pMsg = r.ok ? "✓ Test alert sent!" : "Could not deliver alert."; } catch { pMsg = "Could not deliver alert."; } render(); return; }
-    if (a === "ptestd") { try { await xTestDelayed(30, "push"); pMsg = "✓ Alert scheduled for ~30s."; } catch { pMsg = "Could not schedule test alert."; } render(); return; }
+    if (a === "inapptest") { await xSendLocalTest("inapp"); pMsg = "✓ Internal alert shown!"; render(); return; }
+    if (a === "ptest") {
+      try { const r = await pushTest(); pMsg = r.ok ? "✓ Device test alert sent!" : "Could not deliver via server — testing locally."; if (!r.ok) await xSendLocalTest("both"); }
+      catch { await xSendLocalTest("both"); pMsg = "✓ Local test alert triggered."; }
+      render(); return;
+    }
+    if (a === "ptestd") { try { await xTestDelayed(30, "push"); pMsg = "✓ Closed-app alert scheduled for ~30s."; } catch { pMsg = "Could not schedule test alert."; } render(); return; }
     if (a === "rmadd") { const ttl = (q("#rm-title")?.value || "").trim(), tm = q("#rm-time")?.value || "09:00", dt = q("#rm-date")?.value || today(), rep = q("#rm-rep")?.value || "once"; if (!ttl) return toast("Type a reminder title"); put("reminder", { id: "r" + xId(), title: ttl, at: tm, ...(rep === "daily" ? { days: [0, 1, 2, 3, 4, 5, 6], from: today() } : { days: [], on: dt, from: dt }), lead_min: 0, note: "", arch: false, c: Date.now() }); buzz(8); toast("Reminder added"); openSection("reminders"); return; }
     if (a === "rmdel") { const rm = xGet("reminder", v); if (rm) { put("reminder", { ...rm, arch: true }); toast("Reminder removed"); openSection("reminders"); } return; }
     if (a === "inst") return BC.install();
@@ -366,33 +340,18 @@ export default function mountSettings(root) {
 
   async function loadMeta() {
     try { const hl = await api("/health"); gCid = hl.googleClientId || ""; } catch {}
-    if (getTok()) {
-      try {
-        const mm = await api("/me");
-        meInfo = mm;
-        localStorage.setItem("bc_user", JSON.stringify(mm));
-        if (mm.avatar && !g("avatar", "")) { st("avatar", mm.avatar); BC.prof(); }
-      } catch {}
-    }
+    if (getTok()) { try { const mm = await api("/me"); meInfo = mm; localStorage.setItem("bc_user", JSON.stringify(mm)); if (mm.avatar && !g("avatar", "")) { st("avatar", mm.avatar); BC.prof(); } } catch {} }
     if (gCid && !isSignedIn()) xInitOneTap(gCid, () => { meInfo = xAuthInfo(); loadMeta(); render(); }, { prompt: true });
     if (!psLoading && getTok()) { psLoading = true; xPushStatus().then(() => { psLoading = false; }).catch(() => { psLoading = false; }); }
     render();
   }
 
-  on(root, "click", handleClick);
-  on(root, "change", handleChange);
-  on(root, "input", handleInput);
+  on(root, "click", handleClick); on(root, "change", handleChange); on(root, "input", handleInput);
   cleanups.push(onSync(() => { if (!document.activeElement?.matches("input:not([type=checkbox]),textarea")) render(); }));
-  applyLook();
-  render();
-  loadMeta();
-  pushPerm().then((p) => { perm = p; render(); });
+  applyLook(); render(); loadMeta(); pushPerm().then((p) => { perm = p; render(); });
   const h = location.hash.slice(1);
   if (h === "plan") setTimeout(() => openPlanSheet(), 80);
   else if (TITLES[h]) setTimeout(() => openSection(h), 80);
-  if (new URLSearchParams(location.search).get("upgraded")) {
-    toast("Welcome! Your plan is being activated.");
-    syncNow?.();
-  }
+  if (new URLSearchParams(location.search).get("upgraded")) { toast("Welcome! Your plan is being activated."); syncNow?.(); }
   return () => cleanups.forEach((fn) => fn());
 }

@@ -2100,10 +2100,11 @@ async function pushRotate(e, req) {
   return S({ ok: !0 });
 }
 async function getUserTier(e, o) {
+  let hasPaidKey = !!(e.PAID_GEMINI_API_KEY || e.PAID_GROK_API_KEY);
   let base = {
-    free: { tier: "free", adFree: !1, limit: +(e.BOBO_FREE_DAILY || 8), maxOut: 1024, thinking: "minimal", engine: "Boringo Standard", allowPaidAi: !1, allowSnap: !1, allowVoice: !1, allowResearch: !1, maxTargets: 1 },
-    premium: { tier: "premium", adFree: !0, limit: +(e.BOBO_PREMIUM_DAILY || 40), maxOut: 2500, thinking: "low", engine: "Paid AI \u00B7 Enhanced", allowPaidAi: !0, allowSnap: !0, allowVoice: !1, allowResearch: !1, maxTargets: 5 },
-    pro: { tier: "pro", adFree: !0, limit: +(e.BOBO_PRO_DAILY || 120), maxOut: 4096, thinking: "medium", engine: "Paid AI \u00B7 Deep Reasoning", allowPaidAi: !0, allowSnap: !0, allowVoice: !0, allowResearch: !0, maxTargets: 999 },
+    free: { tier: "free", adFree: !1, limit: +(e.BOBO_FREE_DAILY || 10), maxOut: 1024, thinking: "minimal", engine: "Boringo Standard", allowPaidAi: !1, allowSnap: !1, allowVoice: !1, allowResearch: !1, maxTargets: 1 },
+    pro: { tier: "pro", adFree: !0, limit: +(e.BOBO_PRO_DAILY || 40), maxOut: 2400, thinking: "low", engine: hasPaidKey ? "Pro \u00B7 Paid AI" : "Pro \u00B7 Enhanced", allowPaidAi: hasPaidKey, allowSnap: !1, allowVoice: !1, allowResearch: !1, maxTargets: 5 },
+    premium: { tier: "premium", adFree: !0, limit: +(e.BOBO_PREMIUM_DAILY || 120), maxOut: 4096, thinking: "medium", engine: hasPaidKey ? "Premium \u00B7 Paid AI Deep" : "Premium \u00B7 Full Access", allowPaidAi: hasPaidKey, allowSnap: !0, allowVoice: !0, allowResearch: !0, maxTargets: 999 },
   };
   if (!o) return { ...base.free, tierUntil: 0, billingId: "" };
   let row = null;
@@ -2134,7 +2135,7 @@ async function stripeSigOk(secret, bodyText, sigHeader) {
   return De(hex, parts.v1);
 }
 async function Ut(e, o = null) {
-  let out = { today: C(e), version: "1.001", googleClientId: e.GOOGLE_CLIENT_ID || "", billingConfigured: !!(e.STRIPE_SECRET_KEY && (e.STRIPE_PREMIUM_PRICE_ID || e.STRIPE_PRO_PRICE_ID)) };
+  let out = { today: C(e), version: "1.002", googleClientId: e.GOOGLE_CLIENT_ID || "", billingConfigured: !!(e.STRIPE_SECRET_KEY && (e.STRIPE_PREMIUM_PRICE_ID || e.STRIPE_PRO_PRICE_ID)) };
   if (o) {
     let u = await e.DB.prepare("SELECT owner, name, role, connection_status, ad_eligibility, recovery_code_hash, timezone, google_sub, email, email_verified, password_hash, auth_provider, avatar_url FROM users WHERE owner = ?").bind(String(o)).first();
     let tr = await getUserTier(e, o);
@@ -2175,7 +2176,7 @@ async function Ut(e, o = null) {
   return out;
 }
 async function an(e) {
-  let t = { database: "ok", version: "1.001" };
+  let t = { database: "ok", version: "1.002" };
   t.google = e.GOOGLE_CLIENT_ID ? "configured" : "Optional: add GOOGLE_CLIENT_ID (Text) in Variables and Secrets to enable Google Sign-In.";
   t.billing = e.STRIPE_SECRET_KEY && (e.STRIPE_PREMIUM_PRICE_ID || e.STRIPE_PRO_PRICE_ID) ? "configured" : "pending_stripe_keys";
   t.paidAi = !!(e.PAID_GEMINI_API_KEY || e.PAID_GROK_API_KEY || e.GEMINI_API_KEY || e.GROK_API_KEY || e.XAI_API_KEY);
@@ -2409,7 +2410,7 @@ async function sn(e, t, n, a) {
     try { evt = JSON.parse(raw); } catch { return S({ error: "Bad JSON" }, 400); }
     let obj = evt.data?.object || {}, owner = obj.metadata?.owner || obj.client_reference_id || "";
     if ((evt.type === "checkout.session.completed" || evt.type === "invoice.paid") && owner) {
-      let plan = obj.metadata?.tier === "pro" ? "pro" : "premium";
+      let plan = obj.metadata?.tier === "premium" ? "premium" : "pro";
       await setUserTier(t, owner, plan, Date.now() + 35 * 864e5, obj.subscription || obj.customer || obj.id || "stripe");
     } else if ((evt.type === "customer.subscription.deleted" || evt.type === "customer.subscription.paused") && owner) {
       await setUserTier(t, owner, "free", 0, obj.id || "");
@@ -2952,9 +2953,9 @@ async function It(e, _t0, n = Date.now()) {
           },
           one = (x, leadMin = 0, ds = s) => ({
             title: leadMin ? `In ${leadMin} min: ${x.title}` : x.title,
-            body: leadMin ? `${x.title} starts at ${x.at}.` : x.k === "t" ? `${x.task.min <= 5 ? `Only ${x.task.min} minutes` : `${x.task.min} minutes`}. ${q.people.length === 0 ? "Time to begin \u2014 one tap marks it done." : `${q.people.length - x.n} ${q.people.length - x.n === 1 ? "person is" : "people are"} waiting.`}` : "Your next set is waiting.",
-            text: leadMin ? `In ${leadMin} min (${x.at}): ${x.title}` : `${x.at ? x.at + " \u00B7 " : ""}${x.title}\n${x.k === "t" ? (x.task.min <= 5 ? `Only ${x.task.min} minutes. ` : `${x.task.min} minutes. `) : ""}${q.people.length === 0 ? "Ready to tick" : `${x.n} of ${q.people.length} done`}`,
-            url: x.k === "t" ? `/tasks#t-${x.id}` : x.k === "g" ? "/gym" : "/", act: [x.k, x.id, ds],
+            body: leadMin ? `${x.title} starts at ${x.at}.` : `${x.task.min <= 5 ? `Only ${x.task.min} minutes` : `${x.task.min} minutes`}. One tap marks it done.`,
+            text: leadMin ? `In ${leadMin} min (${x.at}): ${x.title}` : `${x.at ? x.at + " \u00B7 " : ""}${x.title} (${x.task.min} min)`,
+            url: "/", act: [x.k, x.id, ds],
             kb: [[{ text: "Done", callback_data: `dq:${x.k}:${x.id}:${oe(ds)}` }, { text: "In 15 min", callback_data: `sz:${x.k}:${x.id}:${oe(ds)}` }], ...(q.people.length > 1 ? [[{ text: "Choose people", callback_data: `it:${x.k}:${x.id}:${oe(ds)}` }]] : [])],
           }),
           nowMin = Rt(r),
@@ -3003,10 +3004,10 @@ async function It(e, _t0, n = Date.now()) {
         if (p.am !== !1 && !q.rest && bt(r, p.amAt, 120)) {
           let nx = q.items.filter((x) => !x.done);
           q.all ? nx.length && (await send(`am:${s}`, { title: "Your day", body: `${nx.length} thing${nx.length === 1 ? "" : "s"} today. Start small: ${nx[0].title}${nx[0].at ? " at " + nx[0].at : ""}.`, text: `Good morning. ${nx.length} thing${nx.length === 1 ? "" : "s"} today.\nStart small: ${nx[0].title}${nx[0].at ? " at " + nx[0].at : ""}.`, url: "/", kb: [[{ text: "Show today", callback_data: "mn:today" }]] }))
-            : !q.free && (await send(`am:${s}`, { title: "Your day", body: "Nothing planned yet. Pick one tiny habit, two minutes is enough.", text: "Nothing planned yet. Pick one tiny habit, two minutes is enough.", url: "/tasks#add", kb: [[{ text: "Pick tiny habits", callback_data: "mn:habits" }]] }));
+            : !q.free && (await send(`am:${s}`, { title: "Your day", body: "Nothing planned yet. Pick one tiny habit, two minutes is enough.", text: "Nothing planned yet. Pick one tiny habit, two minutes is enough.", url: "/plan", kb: [] }));
         }
         let wAt = d.g[s]?.at || d.wsched?.[st(s)]?.at || p.gymAt;
-        if (p.gym !== !1 && !le(d, s) && !q.gymDone && (q.plan.length || d.ex.length)) {
+        if (!1) {
           if (p.lead > 0 && inLead(wAt, p.lead))
             await send(`lead${p.lead}:gym:${s}`, { title: `Workout in ${p.lead} min`, body: q.plan.length ? q.plan.map((x) => x.ex.name).join(", ") : "Ready to train?", text: `Workout in ${p.lead} min (${wAt}): ${q.plan.length ? q.plan.map((x) => x.ex.name).join(", ") : "Pick a workout to start."}`, url: "/gym", kb: [[{ text: q.plan.length ? "Open workout" : "Pick a workout", callback_data: q.plan.length ? "mn:workout" : `pv:${oe(s)}` }]] });
           if ((p.atTime !== !1 || !p.lead) && bt(r, wAt, 180))
@@ -3028,7 +3029,7 @@ async function It(e, _t0, n = Date.now()) {
           if (t.arch || !t.name || !/^\d{4}-\d{2}-\d{2}$/.test(t.due || "")) continue;
           let k = t.due === s ? 0 : t.due === tm ? 1 : -1;
           if (k < 0 || r < (k ? "09:00" : "08:00") || (k === 0 && q.items.find((x) => x.k === "t" && x.id === t.id)?.done)) continue;
-          await send(`due${k}:${t.id}:${s}`, { title: k ? "Deadline tomorrow" : "Due today", body: t.name, text: k ? `Deadline tomorrow: ${t.name}` : `Due today: ${t.name}`, url: "/tasks" });
+          await send(`due${k}:${t.id}:${s}`, { title: k ? "Deadline tomorrow" : "Due today", body: t.name, text: k ? `Deadline tomorrow: ${t.name}` : `Due today: ${t.name}`, url: "/plan" });
         }
       } catch (x) { console.error("reminders", o, x); }
     }
@@ -3787,7 +3788,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   return secure(new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } }));
 }
 
-const APP_BUILD = "1.001-081C7A";
+const APP_BUILD = "1.002-FCBA7B";
 function cachePolicy(pathname, res) {
   const h = new Headers(res.headers);
   const p = String(pathname || "/").toLowerCase();
@@ -3897,9 +3898,9 @@ var BO_CAT = /*@EXERCISES*/ [],
   boReady = (e) => { let k = boKeys(e, !0); return !!(k.groq || k.grok || k.gemini); },
   boModel = (e, p, tier = "free") => {
     if (p === "groq") return e.GROQ_MODEL || "openai/gpt-oss-120b";
-    if (p === "grok") return (tier === "pro" || tier === "premium") ? (e.PAID_GROK_MODEL || e.GROK_MODEL || "grok-3") : (e.GROK_MODEL || "grok-3-mini");
-    if (tier === "pro") return e.PRO_GEMINI_MODEL || e.PAID_GEMINI_MODEL || "gemini-3.5-pro";
-    if (tier === "premium") return e.PAID_GEMINI_MODEL || e.GEMINI_MODEL || "gemini-3.5-flash";
+    if (p === "grok") return (tier === "premium" && e.PAID_GROK_API_KEY) ? (e.PAID_GROK_MODEL || "grok-3") : (tier === "pro" && e.PAID_GROK_API_KEY) ? (e.PAID_GROK_MODEL || "grok-3-mini") : (e.GROK_MODEL || "grok-3-mini");
+    if (tier === "premium" && e.PAID_GEMINI_API_KEY) return e.PAID_GEMINI_MODEL || "gemini-3.5-flash";
+    if (tier === "pro" && e.PAID_GEMINI_API_KEY) return e.PRO_GEMINI_MODEL || e.GEMINI_MODEL || "gemini-3.5-flash-lite";
     return e.GEMINI_MODEL || "gemini-3.5-flash-lite";
   },
   boId = () => ce().slice(0, 24),
@@ -4850,7 +4851,7 @@ async function boUndo(e, o, id) {
 function boSystem(S2, page, tierInfo) {
   let d = S2.d(), p = d.prefs.profile || {}, ctx = S2.get("prefs", "context") || {}, day = boDayView(S2, S2.today), next = [...Array(8)].map((_, i) => A(S2.today, i)).map((x) => `${BO_D[st(x)]} ${x}`).join(", ");
   let prefsLine = [ctx.wake_time ? `wake ${ctx.wake_time}` : "", ctx.sleep_time ? `sleep ${ctx.sleep_time}` : "", ctx.priorities?.length ? `priorities: ${ctx.priorities.join(", ")}` : "", ctx.notes ? `notes: ${ctx.notes}` : ""].filter(Boolean).join("; ");
-  let tierNote = tierInfo?.tier === "pro" ? "Mode: Pro Paid AI (deep reasoning, strategic planning, thorough clarity)." : tierInfo?.tier === "premium" ? "Mode: Premium Paid AI (enhanced reasoning, goal breakdowns)." : "Mode: Standard (concise, focused action help).";
+  let tierNote = tierInfo?.tier === "premium" ? "Mode: Premium (deep reasoning, full goal analysis, strategic planning)." : tierInfo?.tier === "pro" ? "Mode: Pro (enhanced planning, pace insights, milestone breakdowns)." : "Mode: Free (concise, practical action help).";
   return `You are BOBO, the calm personal commitment companion inside Boringo.
 Boringo helps people show up for what matters: turn meaningful goals into consistent daily action by connecting each target and deadline to personal motivators ("who or what this is for").
 One core rule: 1 completed action counts as 1 completed action, regardless of how many motivators are linked to it. Never suggest gym logging or Telegram — Boringo is focused on meaningful commitments, daily actions, milestones, progress, and web push reminders.
@@ -4882,7 +4883,7 @@ async function boTurn(e, o, q, say = () => {}) {
   if (rid.length < 8) throw boErr("Missing message id.");
   let tierInfo = await getUserTier(e, o);
   if (!boReady(e)) throw boErr("BOBO isn\u2019t switched on yet.", 503, { code: "off" });
-  if (img && !tierInfo.allowSnap) throw boErr("Snap & Plan is included with Premium and Pro. Upgrade in Settings → Account & Plan to unlock it.", 403, { code: "tier" });
+  if (img && !tierInfo.allowSnap) throw boErr("Snap & Plan photo breakdowns are included with Boringo Premium. Upgrade anytime in Settings → Account & Plan.", 403, { code: "tier" });
   if (img && !boGeminiKey(e, tierInfo.allowPaidAi)) throw boErr("Snap & Plan needs a Gemini API key configured.", 503, { code: "off" });
   let [S2, old] = await Promise.all([
     boLoad(e, o),
@@ -4898,7 +4899,7 @@ async function boTurn(e, o, q, say = () => {}) {
   } else {
     let lim = tierInfo.limit, u = await e.DB.prepare("INSERT INTO bobo_usage (day, key, n) VALUES (?, ?, 1) ON CONFLICT(day, key) DO UPDATE SET n = n + 1 RETURNING n").bind(boDay(), "u:" + o).first(),
       m = await e.DB.prepare("SELECT count(*) AS n FROM bobo_msgs WHERE owner = ? AND role = 'user' AND at > ?").bind(o, now - 6e4).first();
-    if (u.n > lim) throw boErr(tierInfo.tier === "free" ? `You\u2019ve used all ${lim} Free AI messages for today. Local offline actions still work anytime, or upgrade to Premium / Pro for Paid AI reasoning.` : `That\u2019s ${lim} messages today on your ${tierInfo.tier === "pro" ? "Pro" : "Premium"} plan. BOBO resets tomorrow.`, 429, { code: "limit" });
+    if (u.n > lim) throw boErr(tierInfo.tier === "free" ? `You\u2019ve used all ${lim} Free AI messages for today. Local offline actions still work anytime, or explore Pro & Premium in Settings.` : `That\u2019s ${lim} messages today on your ${tierInfo.tier === "premium" ? "Premium" : "Pro"} plan. BOBO resets tomorrow.`, 429, { code: "limit" });
     if (m.n >= 8) throw boErr("One moment, that\u2019s a lot of messages in a minute.", 429, { code: "limit" });
     conv = q.conv ? (await e.DB.prepare("SELECT id FROM bobo_convs WHERE id = ? AND owner = ?").bind(String(q.conv), o).first())?.id : null;
     if (q.conv && !conv && src === "app") throw boErr("That conversation no longer exists.", 404, { code: "gone" });
@@ -5046,7 +5047,7 @@ async function boApi(e, o, path, req, url, ctx) {
   if (path === "/transcribe") {
     if (!(await boConsent(e, o))) throw boErr("BOBO needs your OK first.", 403, { code: "consent" });
     let trV = await getUserTier(e, o);
-    if (!trV.allowVoice) throw boErr("Voice transcription is included with Boringo Pro. Upgrade in Settings → Account & Plan.", 403, { code: "tier" });
+    if (!trV.allowVoice) throw boErr("Voice transcription is included with Boringo Premium. Upgrade anytime in Settings → Account & Plan.", 403, { code: "tier" });
     if (!(await isSignedInOwner(e, o))) await boThrottle(e, req, "tr", 60);
     let data = String(x.audio || "").replace(/^data:[^;]+;base64,/, "");
     if (!data || data.length < 40) throw boErr("No audio received.");
