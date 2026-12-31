@@ -1,96 +1,288 @@
-# Boringo V1.001 — API & External Services Configuration Guide
+# Boringo V1.001 — Complete API, Binding & Secret Setup Guide
 
-This guide documents **every external API, Cloudflare binding, environment variable, and secret actually referenced in the Boringo V1.001 codebase**. No hypothetical or unused APIs are presented as active.
+This guide documents **every binding, environment variable, and secret actually read by the Boringo V1.001 codebase** (`_worker.js`, `source/bobo.server.js`, and `timer-worker/boringo-timer-worker.js`), with **exact names**, **where to create each key**, **value formats**, and **how to verify everything works**.
 
-> **V1.001 Policy:** **Paid AI is strictly disabled in code** (`PAID_AI_ENABLED = !1` in `source/bobo.server.js` and `allowPaidAi: !1` in `_worker.js`). Even if `PAID_GEMINI_API_KEY` or `PAID_GROK_API_KEY` is present in Cloudflare, no paid AI API calls are made in V1.001.
+- **Current live URL:** `https://boringo.kelylo.workers.dev`
+- **Private Admin Console:** `https://boringo.kelylo.workers.dev/kelylo/`
+- **App version:** `V1.001`
 
----
+> **Important V1.001 Policy — Paid AI is Locked Off:**
+> In `V1.001`, `PAID_AI_ENABLED = !1` in `source/bobo.server.js` and `allowPaidAi: !1` in `_worker.js`. Even if you add `PAID_GEMINI_API_KEY` or `PAID_GROK_API_KEY` in Cloudflare, **no paid AI API calls are triggered in V1.001**. Only the free-tier / base AI keys run.
 
-## 1. Summary Matrix
-
-| Service / Binding | Purpose | Dependent Feature | Cost / Tier | V1.001 Status |
-|---|---|---|---|---|
-| **Cloudflare D1 (`DB`)** | Primary SQLite database (users, sync, library, reviews, purchases, audit log, BOBO) | Entire app | Free tier available | **Required** |
-| **Cloudflare R2 (`BOOKS`)** | Binary ebook file storage (up to 100 MB/book) | Library CMS uploads | Free tier available | Optional (D1 chunked fallback active) |
-| **Google Identity Services (`GOOGLE_CLIENT_ID`)** | One-tap Google Sign-In + Admin verification | Auth, Sync, `/kelylo/` Admin | Free | Required for Google Auth & Admin |
-| **Web Push / VAPID** | Closed-app push notifications | Reminders | Free (Web Push standard) | Optional (in-app alerts always work) |
-| **Groq API (`GROQ_API_KEY`)** | Free-tier BOBO cloud AI (`openai/gpt-oss-120b`) | BOBO assistant | Free tier available | Optional |
-| **Google Gemini API (`GEMINI_API_KEY`)** | Free-tier BOBO cloud AI (`gemini-3.5-flash-lite`) & Snap & Plan | BOBO assistant | Free tier available | Optional |
-| **xAI Grok API (`GROK_API_KEY` / `XAI_API_KEY`)** | Base BOBO provider (`grok-3-mini`) | BOBO assistant | API key required | Optional |
-| **Google AdSense (`ca-pub-2018487631294775`)** | Clearly labelled ads for Free users only | Free-tier monetization | Revenue-generating (no user cost) | Active (Free tier only) |
-| **Stripe** | Subscription & individual book checkout + webhook verification | Pro/Premium & paid books | Paid (transaction fees) | Optional / Disabled until keys added |
-| **Paid AI (`PAID_GEMINI_API_KEY` / `PAID_GROK_API_KEY`)** | Future paid reasoning models | Future BOBO tiers | Paid | **Disabled in V1.001** |
-| **Telegram Bot (`TELEGRAM_BOT_TOKEN`)** | Legacy webhook code still exists in `_worker.js` | Removed from UI | Free | **Legacy / Not exposed in UI** |
+> **Security Rule:** Never paste secrets or API keys into frontend files (`assets/*.js`, `index.html`, `admin.html`, `sw.js`), public chats, or GitHub commits. All secrets belong **only** in Cloudflare → **Settings → Variables and Secrets** (stored as **Secret / Encrypted**).
 
 ---
 
-## 2. Exact Environment Variables & Code Locations
+## 1. Quick-Start: What You Actually Need
 
-### Core Database & Storage
-- **`DB` (Cloudflare D1 Binding)**
-  - **Code:** `_worker.js` (`Mt()`, `ensureAdminTables()`, `ensureLibraryTables()`, all `/api/*` routes)
-  - **How to configure:** Cloudflare Dashboard → Workers/Pages → your project → **Settings → Bindings → Add D1 database** named `DB`.
-  - **How to test:** Visit `https://boringo.kelylo.workers.dev/api/health` → expect `"database": "ok"`.
-- **`BOOKS` (Cloudflare R2 Binding — optional)**
-  - **Code:** `_worker.js` (`/api/admin/library`, `PUT /api/admin/library/file/:id`, `/api/library/dl/:token`)
-  - **How to configure:** Bind an R2 bucket named `BOOKS` in Cloudflare Settings → Bindings. Without `BOOKS`, Boringo automatically stores uploaded ebooks in D1 `library_chunks` (`360 KB` chunks, up to 25 MB/book).
-  - **How to test:** Inside `/kelylo/` → **Library CMS**, storage badge displays **Cloudflare R2** instead of **Cloudflare D1**.
+You do **not** need to set up every variable at once. Follow these three buckets:
 
-### Authentication & Private Admin Console
-- **`GOOGLE_CLIENT_ID` (Text / Env var)**
-  - **Code:** `_worker.js` (`verifyGoogleIdToken()`, `authGoogle()`, `requireAdmin()`), `assets/admin.js`, `assets/store.js`
-  - **Setup:** Create an OAuth 2.0 Web Client in Google Cloud Console → add authorized JavaScript origins: `https://boringo.kelylo.workers.dev` (and your future custom domain).
-  - **Test:** `/api/health` returns non-empty `"googleClientId"`.
-- **`ADMIN_ROUTE` (Text — optional)**
-  - **Code:** `_worker.js` (`getAdminSlug()`)
-  - **Default:** `kelylo` (serves `/kelylo/`). Only accepts `[a-z0-9_-]{3,40}`.
-- **`ADMIN_EMAILS` (Secret or Text — optional)**
-  - **Code:** `_worker.js` (`getAuthorizedAdminEmails()`)
-  - **Purpose:** Comma-separated extra Google-verified administrator emails in addition to initial owner `niyonsabakevin@gmail.com` and database rows in `admin_users`.
-- **`ADMIN_SECRET` (Secret — optional backup)**
-  - **Code:** `_worker.js` (`requireAdmin()`)
-  - **Purpose:** Server-to-server `x-admin-key` secret for automated scripts/tests. Never expose in frontend code.
-
-### Scheduled Reminders & Web Push
-- **`CRON_SECRET` (Secret)**
-  - **Code:** `_worker.js` (`/api/cron`), `timer-worker/boringo-timer-worker.js`
-  - **Test:** `POST /api/cron` with wrong `x-cron-key` returns `403`; with valid key returns `200`.
-- **`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (Secrets — optional)**
-  - **Code:** `_worker.js` (`vapid()`, push sender)
-  - **Notes:** Boringo auto-generates VAPID keys in D1 `settings` if omitted, or uses explicit Cloudflare secrets when supplied. Note that iOS Safari requires **Add to Home Screen** (iOS 16.4+) for external Web Push.
-
-### BOBO AI Providers (Free Tier Only in V1.001)
-- **Code:** `source/bobo.server.js` (compiled into `_worker.js` by `node source/build.mjs`)
-- **Secrets:**
-  - `GROQ_API_KEY` — Free tier Groq endpoint (`https://api.groq.com/openai/v1/chat/completions`), default model `openai/gpt-oss-120b` (override with `GROQ_MODEL`).
-  - `GEMINI_API_KEY` — Free tier Gemini endpoint (`generativelanguage.googleapis.com/v1beta/models/...`), default model `gemini-3.5-flash-lite` (override with `GEMINI_MODEL`).
-  - `GROK_API_KEY` or `XAI_API_KEY` — xAI endpoint (`https://api.x.ai/v1/chat/completions`), default model `grok-3-mini` (override with `GROK_MODEL`).
-- **Routing env vars (optional):** `AI_PRIMARY` (`groq|gemini|grok`), `AI_ROUTING` (`smart|primary|rotate`), `BOBO_FREE_DAILY` (`10`), `BOBO_PRO_DAILY` (`40`), `BOBO_PREMIUM_DAILY` (`120`).
-- **Disabled in V1.001:** `PAID_GEMINI_API_KEY`, `PAID_GROK_API_KEY`, `PAID_GEMINI_MODEL`, `PRO_GEMINI_MODEL`, `PAID_GROK_MODEL` are ignored while `PAID_AI_ENABLED = !1`.
-- **Test:** Open `/kelylo/` → **BOBO & API Monitor** to inspect live configured flags (booleans only, never key values) and 14-day usage.
-
-### Advertising
-- **Google AdSense**
-  - **Code:** `index.html`, `assets/store.js`, `ads.txt`
-  - **Client / Unit:** `ca-pub-2018487631294775`, slot `2524053416`
-  - **Gating:** Shown strictly to `free` users on Today & Progress. Automatically suppressed for `pro` and `premium` users.
-
-### Payments (Optional / Unconfigured by Default)
-- **Stripe Secrets:**
-  - `STRIPE_SECRET_KEY` — Required to enable both Pro/Premium subscription checkout (`/api/billing/checkout`) and individual book checkout (`/api/library/:id/checkout`).
-  - `STRIPE_WEBHOOK_SECRET` — Required to cryptographically verify `POST /api/billing/webhook` (`stripe-signature`).
-  - `STRIPE_PRO_PRICE_ID`, `STRIPE_PREMIUM_PRICE_ID` — Recurring Price IDs for Pro and Premium subscriptions.
-- **When unconfigured:** Both subscription and book checkout endpoints return `{ ok: false, configured: false, message: "..." }` honestly without creating fake purchases or charging users.
-
-### Origin / URL Configuration
-- **`APP_URL` (Text — recommended):** Set to `https://boringo.kelylo.workers.dev` (update when custom domain is purchased).
+1. **Minimum to launch today (Core App + Google Login + Admin + BOBO)**
+   - `DB` *(D1 Database Binding — required)*
+   - `APP_URL` *(Text Variable — `https://boringo.kelylo.workers.dev`)*
+   - `GOOGLE_CLIENT_ID` *(Text Variable — enables Google Sign-In & `/kelylo/` Admin access)*
+   - At least **one** AI key: `GROQ_API_KEY` **or** `GEMINI_API_KEY` *(Encrypted Secret)*
+2. **Recommended for the complete V1.001 experience**
+   - `BOOKS` *(R2 Bucket Binding — allows ebook uploads up to 100 MB instead of 25 MB D1 chunks)*
+   - `CRON_SECRET` *(Encrypted Secret — set the **same** value on both `boringo` and `boringo-timer`)*
+   - `boringo-timer` Worker deployed with Cron Trigger `* * * * *` *(powers closed-app Web Push notifications)*
+   - Second AI key (`GEMINI_API_KEY` + `GROQ_API_KEY`, or `GROK_API_KEY`) for automatic fallback if one hits a rate limit
+3. **Optional / Later (when ready to charge money or customize)**
+   - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRO_PRICE_ID`, `STRIPE_PREMIUM_PRICE_ID`
+   - `ADMIN_ROUTE`, `ADMIN_EMAILS`, `ADMIN_SECRET`
+   - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` *(auto-generated in D1 if left blank)*
+   - `GOOGLE_SITE_VERIFICATION`
 
 ---
 
-## 3. How to Add a New API Safely
+## 2. Exact Names Reference Table
 
-1. **Store the secret in Cloudflare only** (Dashboard → Settings → Variables and Secrets → Encrypt). Never put keys in `assets/*.js`, `index.html`, `admin.html`, `sw.js`, or git commits.
-2. **Call it strictly from `_worker.js` or `source/bobo.server.js`**, adding a `timeout` (`AbortController`), clean error handling, and never echoing provider error bodies to users.
-3. **Add rate limiting** using `boThrottle(env, req, bucket, maxPerWindow)`.
-4. **Update `/api/admin/system`** in `_worker.js` to expose a boolean readiness flag only (never the secret value).
-5. **Document the new variable here**, run `node source/build.mjs`, and verify with `node source/tests/run-all.mjs source/tests/v3-test.mjs`.
+Copy these names **character-for-character** (case-sensitive!).
+
+### A. Core Cloudflare Bindings & App URL
+
+| Exact Name | Cloudflare Type | Where to Add | Required? | Format / Value Example | Notes & Code Default |
+|---|---|---|---|---|---|
+| `DB` | **D1 Database Binding** | `boringo` main app | **Required** | Select your D1 database | Stores users, sync data, tasks, motivators, library, reviews, purchases, audit log, BOBO |
+| `BOOKS` | **R2 Bucket Binding** | `boringo` main app | Optional | Select your R2 bucket | Binary ebook files up to **100 MB/book**. Without it, D1 chunked fallback stores up to **25 MB/book** (`360 KB` chunks) |
+| `APP_URL` | **Text Variable** | `boringo` main app **and** `boringo-timer` | **Recommended** | `https://boringo.kelylo.workers.dev` | No trailing slash! Update when you connect a custom domain |
+
+### B. Authentication & Private Admin Console (`/kelylo/`)
+
+| Exact Name | Cloudflare Type | Where to Add | Required? | Format / Value Example | Notes & Code Default |
+|---|---|---|---|---|---|
+| `GOOGLE_CLIENT_ID` | **Text Variable** | `boringo` main app | **Required for Google Login & Admin** | `1234567890-abc...apps.googleusercontent.com` | Public OAuth Web Client ID (safe to expose via `/api/health`) |
+| `ADMIN_ROUTE` | **Text Variable** | `boringo` main app | Optional | `kelylo` | Serves `/<ADMIN_ROUTE>/`. Allowed chars: `[a-z0-9_-]{3,40}`. Default: `kelylo` |
+| `ADMIN_EMAILS` | **Secret** or **Text** | `boringo` main app | Optional | `friend@gmail.com,team@domain.com` | Comma-separated extra Google-verified admin emails (in addition to `niyonsabakevin@gmail.com` and in-panel `admin_users`) |
+| `ADMIN_SECRET` | **Secret (Encrypted)** | `boringo` main app | Optional | Long random string (32+ chars) | Backup `x-admin-key` header for automated scripts/tests only; never used in browser UI |
+
+### C. BOBO AI Providers (Free Tier Active in V1.001)
+
+| Exact Name | Cloudflare Type | Where to Add | Required? | Format / Value Example | Default Model / Code Default |
+|---|---|---|---|---|---|
+| `GROQ_API_KEY` | **Secret (Encrypted)** | `boringo` main app | Optional (1+ AI key needed) | `gsk_...` | Default model: `openai/gpt-oss-120b` |
+| `GEMINI_API_KEY` | **Secret (Encrypted)** | `boringo` main app | Optional (1+ AI key needed) | `AIza...` | Default model: `gemini-3.5-flash-lite` (also used for Snap & Plan / vision / transcription) |
+| `GROK_API_KEY` | **Secret (Encrypted)** | `boringo` main app | Optional | `xai-...` | Alias: `XAI_API_KEY`. Default model: `grok-3-mini` |
+| `XAI_API_KEY` | **Secret (Encrypted)** | `boringo` main app | Optional | `xai-...` | Alternate name for `GROK_API_KEY` — set **one**, not both |
+
+#### Optional BOBO Tuning & Routing Variables (`Text Variable`, all have safe defaults)
+
+| Exact Name | Allowed Values / Format | Default | Purpose |
+|---|---|---|---|
+| `AI_PRIMARY` | `groq` \| `gemini` \| `grok` | `auto` | Preferred first provider before automatic fallback |
+| `AI_ROUTING` | `smart` \| `primary` \| `rotate` | `smart` | Provider selection strategy across configured keys |
+| `RESEARCH_PRIMARY` | `groq` \| `gemini` \| `grok` | auto | Preferred provider for web-research requests |
+| `GROQ_MODEL` | Model ID string | `openai/gpt-oss-120b` | Override Groq model |
+| `GEMINI_MODEL` | Model ID string | `gemini-3.5-flash-lite` | Override Gemini text model |
+| `GROK_MODEL` | Model ID string | `grok-3-mini` | Override xAI Grok model |
+| `GEMINI_VISION_MODEL` | Model ID string | auto | Override Gemini model for Snap & Plan image analysis |
+| `GEMINI_TRANSCRIBE_MODEL` | Model ID string | auto | Override Gemini model for voice transcription |
+| `GEMINI_TIMEOUT_MS` | Milliseconds | built-in default | Timeout per Gemini request |
+| `GROQ_DAILY` | Integer | built-in default | Soft daily cap before preferring another provider |
+| `GEMINI_DAILY` | Integer | built-in default | Soft daily cap before preferring another provider |
+| `GROK_DAILY` | Integer | built-in default | Soft daily cap before preferring another provider |
+| `BOBO_FREE_DAILY` | Integer | `10` | Daily cloud BOBO message limit for **Free** users (offline local BOBO is unlimited) |
+| `BOBO_PRO_DAILY` | Integer | `40` | Daily cloud BOBO message limit for **Pro** users |
+| `BOBO_PREMIUM_DAILY` | Integer | `120` | Daily cloud BOBO message limit for **Premium** users |
+| `BOBO_DAILY` | Integer | falls back to tier limits | Legacy global daily cap override |
+| `BOBO_MAX_WRITES` | Integer | built-in default | Max database tool actions per single BOBO turn |
+
+### D. Closed-App Push Notifications & Timer Worker
+
+| Exact Name | Cloudflare Type | Where to Add | Required? | Format / Value Example | Notes & Code Default |
+|---|---|---|---|---|---|
+| `CRON_SECRET` | **Secret (Encrypted)** | `boringo` main app **and** `boringo-timer` | **Recommended** | Long random string (32+ chars) | Must match **identically** on both Workers! Sent in `x-cron-key` header |
+| `VAPID_PUBLIC_KEY` | **Text** or **Secret** | `boringo` main app | Optional | Base64url P-256 public key | Auto-generated & saved in D1 `settings` if omitted |
+| `VAPID_PRIVATE_KEY` | **Secret (Encrypted)** | `boringo` main app | Optional | Base64url P-256 private key | Auto-generated & saved in D1 `settings` if omitted |
+| `VAPID_SUBJECT` | **Text Variable** | `boringo` main app | Optional | `mailto:niyonsabakevin15@gmail.com` | Contact URI for Web Push providers |
+
+### E. Stripe Billing & Library Book Checkout (Optional / Future)
+
+| Exact Name | Cloudflare Type | Where to Add | Required? | Format / Value Example | Notes |
+|---|---|---|---|---|---|
+| `STRIPE_SECRET_KEY` | **Secret (Encrypted)** | `boringo` main app | Only when enabling payments | `sk_test_...` or `sk_live_...` | Enables `/api/billing/checkout` & `/api/library/:id/checkout` |
+| `STRIPE_WEBHOOK_SECRET` | **Secret (Encrypted)** | `boringo` main app | Only when enabling payments | `whsec_...` | Verifies `stripe-signature` on `POST /api/billing/webhook` |
+| `STRIPE_PRO_PRICE_ID` | **Text Variable** | `boringo` main app | Only for Pro subscriptions | `price_...` | Recurring Price ID for **Pro** plan |
+| `STRIPE_PREMIUM_PRICE_ID` | **Text Variable** | `boringo` main app | Only for Premium subscriptions | `price_...` | Recurring Price ID for **Premium** plan |
+
+### F. Advertising & SEO Verification
+
+| Exact Name | Cloudflare Type | Where to Add | Required? | Format / Value Example | Notes |
+|---|---|---|---|---|---|
+| **Google AdSense** | Hardcoded in `index.html`, `assets/store.js`, `ads.txt` | — | Already active | `ca-pub-2018487631294775` / slot `2524053416` | Shown **only** to `free` users; auto-hidden for `pro` & `premium` |
+| `GOOGLE_SITE_VERIFICATION` | **Text Variable** | `boringo` main app | Optional | Token from Google Search Console | Injects `<meta name="google-site-verification" ...>` server-side |
+
+### G. Disabled / Legacy Variables in V1.001 *(Do NOT configure yet)*
+
+| Exact Name | Status in V1.001 | Reason |
+|---|---|---|
+| `PAID_GEMINI_API_KEY` | **Ignored** | Hard-locked off (`PAID_AI_ENABLED = !1`) |
+| `PAID_GROK_API_KEY` | **Ignored** | Hard-locked off (`PAID_AI_ENABLED = !1`) |
+| `PAID_GEMINI_MODEL` | **Ignored** | Hard-locked off (`PAID_AI_ENABLED = !1`) |
+| `PRO_GEMINI_MODEL` | **Ignored** | Hard-locked off (`PAID_AI_ENABLED = !1`) |
+| `PAID_GROK_MODEL` | **Ignored** | Hard-locked off (`PAID_AI_ENABLED = !1`) |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_ALLOWED_IDS` | **Legacy** | Telegram bot removed from Boringo UI in V1.001 |
+
+---
+
+## 3. Step-by-Step Guide: How to Create Each API & Binding
+
+### Step 1 — Cloudflare D1 Database (`DB`)
+1. Log in to [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Storage & Databases → D1 SQL Database**.
+2. Click **Create** → name it e.g. `boringo-db` → click **Create**.
+3. Open your **Boringo** Worker/Pages project → **Settings → Bindings → Add → D1 Database**.
+   - **Variable name:** `DB` *(exact uppercase)*
+   - **D1 database:** select `boringo-db`
+4. Save and redeploy. Boringo creates all tables automatically on the first request (`Mt()`, `ensureAdminTables()`, `ensureLibraryTables()`).
+
+### Step 2 — Cloudflare R2 Bucket (`BOOKS`) *(Optional — Recommended for large ebooks)*
+1. Cloudflare Dashboard → **Storage & Databases → R2 Object Storage → Create bucket**.
+2. Name it e.g. `boringo-books` → keep default location → click **Create bucket**.
+3. Open your **Boringo** Worker/Pages project → **Settings → Bindings → Add → R2 Bucket**.
+   - **Variable name:** `BOOKS` *(exact uppercase)*
+   - **R2 bucket:** select `boringo-books`
+4. Save and redeploy.
+   - **How to confirm:** Open `/kelylo/` → **Library CMS**. You should see `Storage: Cloudflare R2 · Max 100.0 MB/book` (instead of `Cloudflare D1 · Max 25.0 MB/book`).
+
+### Step 3 — Application URL (`APP_URL`)
+1. Add a **Text Variable** named `APP_URL`:
+   - **Value:** `https://boringo.kelylo.workers.dev` *(no trailing slash)*
+2. When you buy a custom domain later, update `APP_URL` to `https://yourdomain.com` on **both** `boringo` and `boringo-timer`.
+
+### Step 4 — Google Identity Sign-In (`GOOGLE_CLIENT_ID`)
+This enables one-tap Google Sign-In for users **and** secures your private `/kelylo/` Admin Console.
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/).
+2. Create or select a project (e.g., `Boringo`).
+3. Go to **Google Auth Platform** (or **APIs & Services → OAuth consent screen**):
+   - **User Type:** External
+   - **App name:** `Boringo`
+   - **Support email:** your email (e.g. `niyonsabakevin@gmail.com`)
+   - **Privacy Policy link:** `https://boringo.kelylo.workers.dev/privacy.html`
+   - **Terms of Service link:** `https://boringo.kelylo.workers.dev/terms.html`
+   - Save and publish (move from Testing → In Production when ready so any Google user can sign in).
+4. Go to **Clients** (or **Credentials → Create Credentials → OAuth client ID**):
+   - **Application type:** `Web application`
+   - **Name:** `Boringo Web`
+   - **Authorized JavaScript origins:**
+     - `https://boringo.kelylo.workers.dev`
+     - *(Add your future custom domain here later too)*
+   - **Authorized redirect URIs:** Leave empty (Boringo uses Google Identity Services ID tokens, not redirect OAuth).
+5. Copy the generated **Client ID** (`...apps.googleusercontent.com`).
+6. Add it to Cloudflare on the `boringo` project as a **Text Variable**:
+   - **Name:** `GOOGLE_CLIENT_ID`
+   - **Value:** `your-client-id.apps.googleusercontent.com`
+7. **Admin note:** `niyonsabakevin@gmail.com` is already authorized as the initial owner administrator in code. Once signed in with Google at `https://boringo.kelylo.workers.dev/kelylo/`, you can add/remove additional admin emails directly inside **Settings & System → Authorized Administrators** (or via `ADMIN_EMAILS`).
+
+### Step 5 — BOBO Free-Tier AI Keys (`GROQ_API_KEY`, `GEMINI_API_KEY`, `GROK_API_KEY`)
+Adding **two** free providers (recommended: Groq + Gemini) gives BOBO automatic failover if one provider times out or hits a rate limit.
+
+- **Groq (`GROQ_API_KEY`) — Fast free tier**
+  1. Go to [Groq Console](https://console.groq.com/keys).
+  2. Sign in → click **Create API Key** → name it `boringo-prod`.
+  3. Copy the key (starts with `gsk_`).
+  4. In Cloudflare, add as **Secret (Encrypted)** named `GROQ_API_KEY`.
+
+- **Google Gemini (`GEMINI_API_KEY`) — Free tier + Vision/Voice**
+  1. Go to [Google AI Studio](https://aistudio.google.com/apikey).
+  2. Sign in → click **Create API key**.
+  3. Copy the key (starts with `AIza`).
+  4. In Cloudflare, add as **Secret (Encrypted)** named `GEMINI_API_KEY`.
+
+- **xAI Grok (`GROK_API_KEY`) — Optional third fallback**
+  1. Go to [xAI Console](https://console.x.ai/) → **API Keys → Create API Key**.
+  2. Copy the key (starts with `xai-`).
+  3. In Cloudflare, add as **Secret (Encrypted)** named `GROK_API_KEY`.
+
+> **Tip:** Do **not** set `PAID_GEMINI_API_KEY` or `PAID_GROK_API_KEY` yet — they are intentionally ignored in V1.001 until you decide to launch paid AI in a future version.
+
+### Step 6 — Closed-App Push Notifications (`CRON_SECRET` + `boringo-timer`)
+`timer-worker/boringo-timer-worker.js` wakes Boringo's reminder engine **every minute** so Web Push notifications arrive even when the app is closed.
+
+1. Generate a strong random secret (e.g. 32–48 random characters — letters, digits, hyphens).
+2. Add **Encrypted Secret** `CRON_SECRET` on the **`boringo` main app**.
+3. Open (or create) the **`boringo-timer`** Worker in Cloudflare:
+   - Paste/deploy the code from `timer-worker/boringo-timer-worker.js`.
+   - Go to **Settings → Variables and Secrets**:
+     - Add **Text Variable** `APP_URL` = `https://boringo.kelylo.workers.dev` *(important! default inside the timer file still falls back to `boringo.pages.dev` if `APP_URL` is not set!)*
+     - Add **Encrypted Secret** `CRON_SECRET` = *(exact same value you used on `boringo`)*
+   - Go to **Settings → Trigger Events → Add Cron Trigger**:
+     - **Schedule:** `* * * * *` *(runs every minute)*
+4. **Optional VAPID keys:** You do **not** need to generate `VAPID_PUBLIC_KEY` or `VAPID_PRIVATE_KEY` — Boringo auto-generates and stores a valid EC P-256 keypair in D1 `settings` on first push setup. Only set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` (`mailto:you@domain.com`) if you want to pin your own keys across fresh databases.
+   - *iOS Safari note:* External Web Push on iPhone/iPad requires installing Boringo via **Share → Add to Home Screen** (iOS 16.4+).
+
+### Step 7 — Stripe Payments & Paid Library Books *(Optional — when ready to sell)*
+Until these keys are added, Boringo honestly shows *"not configured yet — no charge was made and no purchase was recorded"* with zero fake purchases.
+
+**How Library book pricing works automatically with Stripe:**
+- Book price **`$0.00`**: Free for **Free**, **Pro**, and **Premium** users.
+- Book price **`> $0.00`**:
+  - **Free** users pay **full price** (`100%`).
+  - **Pro** users automatically get **50% off** (`Math.round(price_cents * 0.5)`).
+  - **Premium** users get the book **free** (`$0`, immediate read & download).
+
+**Setup steps when ready:**
+1. Create an account at [Stripe Dashboard](https://dashboard.stripe.com/).
+2. Start in **Test mode** first; copy **Secret key** (`sk_test_...`) → save in Cloudflare as Encrypted Secret `STRIPE_SECRET_KEY`.
+3. Create two recurring **Products** in Stripe:
+   - **Boringo Pro** → copy the Price ID (`price_...`) → save as `STRIPE_PRO_PRICE_ID`.
+   - **Boringo Premium** → copy the Price ID (`price_...`) → save as `STRIPE_PREMIUM_PRICE_ID`.
+4. Go to **Developers → Webhooks → Add endpoint**:
+   - **Endpoint URL:** `https://boringo.kelylo.workers.dev/api/billing/webhook`
+   - **Select these exact 4 events:**
+     - `checkout.session.completed`
+     - `invoice.paid`
+     - `customer.subscription.deleted`
+     - `customer.subscription.paused`
+5. Copy the endpoint **Signing secret** (`whsec_...`) → save in Cloudflare as Encrypted Secret `STRIPE_WEBHOOK_SECRET`.
+6. When fully tested, switch Stripe to Live mode and replace the 4 values with live keys.
+
+### Step 8 — Google Search Console Verification *(Optional)*
+1. Go to [Google Search Console](https://search.google.com/search-console) → add property `https://boringo.kelylo.workers.dev`.
+2. Choose **HTML tag** verification and copy only the `content="..."` token.
+3. Add **Text Variable** `GOOGLE_SITE_VERIFICATION` = that token in Cloudflare.
+
+---
+
+## 4. Where to Enter Variables in Cloudflare Dashboard
+
+1. Open [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages**.
+2. Click your project (**`boringo`** or **`boringo-timer`**).
+3. Click **Settings → Variables and Secrets** (for text vars & secrets) or **Settings → Bindings** (for `DB` D1 and `BOOKS` R2).
+4. Click **Add**:
+   - Choose **Text** for non-secret config (`APP_URL`, `GOOGLE_CLIENT_ID`, `ADMIN_ROUTE`, model overrides, Price IDs, `GOOGLE_SITE_VERIFICATION`).
+   - Choose **Secret** (encrypted) for every API key and secret (`GROQ_API_KEY`, `GEMINI_API_KEY`, `GROK_API_KEY`, `CRON_SECRET`, `ADMIN_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `VAPID_PRIVATE_KEY`).
+5. Click **Save and Deploy** — new values take effect after deployment completes.
+
+---
+
+## 5. Verification Checklist & Troubleshooting
+
+### Quick Live Checks
+| Check | How to Run | Expected Result |
+|---|---|---|
+| Health & DB | Open `https://boringo.kelylo.workers.dev/api/health` | `ok: true`, `version: "1.001"`, `paidAiEnabled: false`, non-empty `googleClientId` |
+| Admin & API Matrix | Sign in with Google at `/kelylo/` → **Settings & System** | Shows live **Ready / Off** status for D1, R2, Google Sign-In, Cron, VAPID, Groq, Gemini, Grok, Stripe (never prints secret values) |
+| BOBO AI Monitor | In `/kelylo/` → **BOBO & API Monitor** | Active free providers show green **Active**; Paid AI shows **Disabled (V1.001)** |
+| Timer Worker | Open your `boringo-timer` Worker URL in a browser | Returns JSON `{ "ok": true, "status": 200, "target": "https://boringo.kelylo.workers.dev/api/cron" }` |
+
+### Common Issues & Fixes
+| Symptom | Likely Cause | Fix |
+|---|---|---|
+| `"The database is not linked"` (`503`) | Missing D1 binding named `DB` | Bind your D1 database as exact uppercase **`DB`** and redeploy |
+| Google Sign-In button won't appear | `GOOGLE_CLIENT_ID` missing or origin mismatch | Add `https://boringo.kelylo.workers.dev` under **Authorized JavaScript origins** in Google Cloud Console |
+| `/kelylo/` says *Access denied* (`403`) | Not signed in with an authorized Google email | Sign in using `niyonsabakevin@gmail.com` or an email listed in `ADMIN_EMAILS` / `admin_users` |
+| Closed-app push notifications don't arrive | `boringo-timer` still pinging old `boringo.pages.dev` or mismatched `CRON_SECRET` | Set `APP_URL=https://boringo.kelylo.workers.dev` and matching `CRON_SECRET` on **both** `boringo` and `boringo-timer`; verify cron trigger is `* * * * *` |
+| Library CMS caps uploads at 25 MB | `BOOKS` R2 binding not attached | Bind an R2 bucket named **`BOOKS`** to unlock 100 MB/book uploads |
+| BOBO only gives offline replies | No AI key set, or invalid key format | Confirm `GROQ_API_KEY` (`gsk_...`) or `GEMINI_API_KEY` (`AIza...`) is saved as a Secret and redeploy |
+| Book/Plan checkout says *"not configured yet"* | Stripe secrets not added | Normal & honest until Step 7 (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, Price IDs) is completed |
+
+---
+
+## 6. How to Add a New API Safely (Developer Checklist)
+
+1. Store credentials **only** as Cloudflare encrypted Secrets — never in `assets/*.js`, HTML, `sw.js`, or git.
+2. Call external APIs strictly from `_worker.js` or `source/bobo.server.js` using an `AbortController` timeout and clean user-facing error messages (never forward raw provider error bodies).
+3. Add rate limiting with `boThrottle(env, req, bucket, maxPerWindow)`.
+4. Expose only a boolean readiness flag in `/api/admin/system` — never the secret string.
+5. Document the new variable in this file, run `node source/build.mjs`, and verify with `node source/tests/run-all.mjs source/tests/v3-test.mjs`.
