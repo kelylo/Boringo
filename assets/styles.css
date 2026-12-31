@@ -1644,6 +1644,13 @@ dialog.onb.ob2 { background: radial-gradient(64vmax 44vmax at 50% 16%, rgba(214,
 .bbme > div { background: #D6FF00 !important; color: #0A0B0A !important; }
 .bbpill[aria-pressed='true'] { background: rgba(214,255,0,.22) !important; border-color: rgba(116,158,0,.44) !important; color: var(--ink) !important; }
 
+/* V2.10 Acid Lime contrast overrides for BOBO composer */
+.bbg { background: #D6FF00 !important; color: #0A0B0A !important; }
+.bbg .ic { stroke: #0A0B0A !important; fill: currentColor; }
+.bbg:disabled { opacity: 0.42; }
+.bbme > div { background: #D6FF00 !important; color: #0A0B0A !important; }
+.bbpill[aria-pressed='true'] { background: rgba(214,255,0,.22) !important; border-color: rgba(116,158,0,.44) !important; color: var(--ink) !important; }
+
 /*BORINGO:V3:START*/
 /* Boringo v3.0 — Commitment Spine, Unified Plan, Progress, 4-Group Settings, Tiers & Free AdSense Card */
 .t3-grid,.p3-grid,.pr3-grid{display:grid;gap:16px;grid-template-columns:1fr}
@@ -2075,6 +2082,11 @@ dialog.sheet::-webkit-scrollbar,dialog.sheet .shb::-webkit-scrollbar,.chiprow::-
 .lb-tag.ok{background:var(--on);border-color:var(--onln);color:var(--pri2)}
 :root[data-t=dark] .lb-tag.ok{color:var(--ac)}
 .lb-tag.price{background:var(--sf);border-color:var(--ln2);color:var(--ink)}
+.lb-tag.disc{background:rgba(214,255,0,.18);border-color:rgba(168,207,0,.5);color:var(--pri2)}
+:root[data-t=dark] .lb-tag.disc{color:#D6FF00;border-color:rgba(214,255,0,.45)}
+@media(prefers-color-scheme:dark){:root[data-t=auto] .lb-tag.disc{color:#D6FF00;border-color:rgba(214,255,0,.45)}}
+.lb-strike{color:var(--mu);font-weight:600;text-decoration:line-through;font-size:.72rem;margin-right:3px}
+.lb-tier-hint{margin:4px 0 0;font-size:.82rem;color:var(--ink2);line-height:1.45}
 .lb-rating{display:inline-flex;align-items:center;gap:4px;font-size:.74rem;color:var(--ink)}
 .lb-st{font-style:normal;color:#EAB308;letter-spacing:.03em;font-size:.82rem}
 .lb-rating small{color:var(--mu);font-weight:600}

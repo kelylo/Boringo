@@ -26,6 +26,24 @@ const fmtDate = (ms) => {
   catch { return ""; }
 };
 
+const fmtUsd = (cents) => `$${(Number(cents || 0) / 100).toFixed(2)}`;
+
+const priceTagHtml = (b, detailed = false) => {
+  if (b.owned) return `<span class="lb-tag ok">Owned</span>`;
+  if (b.subIncluded && b.priceCents > 0) {
+    return `<span class="lb-tag ok">Free with Premium</span>${detailed ? ` <s class="lb-strike">${fmtUsd(b.priceCents)}</s>` : ""}`;
+  }
+  if (b.subIncluded) return `<span class="lb-tag ok">Included</span>`;
+  if (!b.hasAccess && b.discountPct === 50 && b.priceCents > 0) {
+    return `<span class="lb-tag price"><s class="lb-strike">${fmtUsd(b.priceCents)}</s> ${fmtUsd(b.effectivePriceCents)}</span> <span class="lb-tag disc">Pro 50% off</span>`;
+  }
+  if (!b.hasAccess && b.priceCents > 0) {
+    return `<span class="lb-tag price">${fmtUsd(b.priceCents)}</span>`;
+  }
+  if (b.isFree) return `<span class="lb-tag ok">Free</span>`;
+  return `<span class="lb-tag price">${esc(b.accessLabel)}</span>`;
+};
+
 const fmtExt = (name, mime) => {
   const m = /\.([a-z0-9]+)$/i.exec(name || "");
   if (m) return m[1].toUpperCase();
@@ -245,7 +263,7 @@ export default function mountLibrary(root) {
           </div>
         </div>` : `
         <div class="row" style="gap:8px;margin-top:12px">
-          ${b.ctaType === "buy" ? `<button type="button" class="btn sm" id="rd-buy" style="flex:1">Buy now · ${esc(b.accessLabel)}</button>` : `<button type="button" class="btn sm" id="rd-sub" style="flex:1">Unlock with ${b.lowestPaidTier === "premium" ? "Premium" : "Pro"}</button>`}
+          ${b.ctaType === "buy" ? `<button type="button" class="btn sm" id="rd-buy" style="flex:1">Buy now · ${fmtUsd(b.effectivePriceCents ?? b.priceCents)}</button>` : `<button type="button" class="btn sm" id="rd-sub" style="flex:1">Unlock with ${b.lowestPaidTier === "premium" ? "Premium" : "Pro"}</button>`}
         </div>`}
     </div>`;
     const dlg = openSheet(previewOnly ? "Preview" : "Reading", html, (ev) => {
@@ -268,11 +286,10 @@ export default function mountLibrary(root) {
   }
 
   function bookCardHtml(b, showProg = false) {
-    const ownedPill = b.owned ? `<span class="lb-tag ok">Owned</span>` : b.subIncluded ? `<span class="lb-tag ok">Included</span>` : b.isFree ? `<span class="lb-tag">Free</span>` : `<span class="lb-tag price">${esc(b.accessLabel)}</span>`;
     return `<article class="lb-card" role="button" tabindex="0" data-open-bk="${esc(b.id)}">
       ${coverHtml(b)}
       <div class="lb-card-b">
-        <div class="lb-card-meta">${ownedPill}</div>
+        <div class="lb-card-meta">${priceTagHtml(b, false)}</div>
         <b class="lb-card-t">${esc(b.title)}</b>
         <small class="lb-card-a">${esc(b.author || "Boringo Library")}</small>
         ${starsHtml(b.avgRating, b.reviewCount)}
@@ -346,7 +363,7 @@ export default function mountLibrary(root) {
           <div class="lb-hero-b">
             <div class="lb-hero-top">
               <span class="lb-eyebrow">${featured.featured ? "FEATURED READ" : "SPOTLIGHT"}</span>
-              <span class="lb-tag${featured.hasAccess ? " ok" : " price"}">${featured.owned ? "Owned" : featured.subIncluded ? "Included" : esc(featured.accessLabel)}</span>
+              ${priceTagHtml(featured, true)}
             </div>
             <h2>${esc(featured.title)}</h2>
             <p class="lb-hero-auth">by ${esc(featured.author || "Boringo")}</p>
@@ -356,7 +373,7 @@ export default function mountLibrary(root) {
               ${featured.hasAccess
                 ? `<button type="button" class="btn sm" data-read-bk="${esc(featured.id)}">Read now</button>`
                 : featured.ctaType === "buy"
-                  ? `<button type="button" class="btn sm" data-buy-bk="${esc(featured.id)}">Buy now · ${esc(featured.accessLabel)}</button>`
+                  ? `<button type="button" class="btn sm" data-buy-bk="${esc(featured.id)}">Buy now · ${fmtUsd(featured.effectivePriceCents ?? featured.priceCents)}</button>`
                   : `<button type="button" class="btn sm" data-sub-bk="1">Subscribe</button>`}
               ${featured.hasPreview && !featured.hasAccess ? `<button type="button" class="btn sm o" data-prev-bk="${esc(featured.id)}">Preview</button>` : `<button type="button" class="btn sm o" data-open-bk="${esc(featured.id)}">View details</button>`}
             </div>
@@ -418,7 +435,7 @@ export default function mountLibrary(root) {
         ${coverHtml(b, "lb-det-cov")}
         <div class="lb-det-info">
           <div class="lb-hero-top">
-            <span class="lb-tag${b.hasAccess ? " ok" : " price"}">${b.owned ? "Owned" : b.subIncluded ? "Included in plan" : esc(b.accessLabel)}</span>
+            ${priceTagHtml(b, true)}
             <small class="mu">${esc(ext)}${b.fileSize ? " · " + fmtBytes(b.fileSize) : ""}</small>
           </div>
           <h1>${esc(b.title)}</h1>
@@ -432,10 +449,10 @@ export default function mountLibrary(root) {
               ? `<button type="button" class="btn sm" data-read-det="1">Read now</button>
                  <button type="button" class="btn sm o" data-dl-det="1"${busyId === b.id ? " disabled" : ""}>${busyId === b.id ? "Preparing…" : "Download " + esc(ext)}</button>
                  ${!b.reading?.added ? `<button type="button" class="btn sm o" data-add-lib="1">Add to My Library</button>` : ""}`
-              : `${(b.accessMode === "purchase" || b.accessMode === "both") && b.priceCents > 0 ? `<button type="button" class="btn sm" data-buy-det="1"${busyId === b.id ? " disabled" : ""}>Buy now · $${(b.priceCents / 100).toFixed(2)}</button>` : ""}
-                 ${(b.accessMode === "subscription" || b.accessMode === "both") ? `<button type="button" class="btn sm${b.accessMode === "both" ? " o" : ""}" data-sub-bk="1">Subscribe</button>` : ""}
+              : `${b.priceCents > 0 ? `<button type="button" class="btn sm" data-buy-det="1"${busyId === b.id ? " disabled" : ""}>Buy now · ${fmtUsd(b.effectivePriceCents ?? b.priceCents)}</button>` : `<button type="button" class="btn sm" data-sub-bk="1">Subscribe</button>`}
                  ${b.hasPreview ? `<button type="button" class="btn sm o" data-prev-det="1">Preview sample</button>` : ""}`}
           </div>
+          ${!b.hasAccess && b.priceCents > 0 ? `<p class="lb-tier-hint">${b.discountPct === 50 ? `Your Pro 50% discount is applied (normal price ${fmtUsd(b.priceCents)}). Premium includes all books free.` : `Pro members save 50% (${fmtUsd(Math.round(b.priceCents * 0.5))}) · Premium members get every book free.`} <button type="button" class="lnk" data-sub-bk="1" style="padding:0">Compare plans</button></p>` : ""}
         </div>
       </article>
 

@@ -10,6 +10,7 @@
 
 ### Changed
 - **Tab Rename:** Renamed the `Plan` tab (between `Today` and `Library`) to **`Task`** (`/task`, keeping `/plan` aliased cleanly).
+- **Tier-Based Library Book Pricing:** Books with `$0.00` price are free for everyone; priced books charge normal price for **Free** users, apply an automatic **50% discount** for **Pro** users, and are **included free** for **Premium** users (enforced server-side in `deriveBookAccess`, `/api/library/:id/checkout`, and download-link authorization).
 - **Removed Admin UI from User Views:** Removed the `Manage` button from user Library and the `Ebook Library Admin` link from Settings.
 - **Global Scrollbar Refinement:** Hidden visible horizontal scrollbar tracks across sheets (including Settings & Notification Settings), carousels, shelves, and horizontal chip strips while preserving touch, trackpad, and mouse scrolling and preventing horizontal page overflow.
 - **Version Alignment:** Standardized application metadata, manifest, service worker cache version, worker health endpoint, About/Settings, and docs to **`V1.001`**.

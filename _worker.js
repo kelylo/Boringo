@@ -2136,16 +2136,32 @@ function parseTakeaways(raw) {
 }
 function deriveBookAccess(row, callerTier = "free", purchaseRow = null) {
   let allowedTiers = parseAllowedTiers(row.allowed_tiers, !1);
-  let mode = LIB_ACCESS_MODES.includes(String(row.access_mode || "").toLowerCase()) ? String(row.access_mode).toLowerCase() : (allowedTiers.includes("free") ? "free" : "subscription");
   let priceCents = Math.max(0, Math.floor(Number(row.price_cents || 0)));
-  let paidPurchase = purchaseRow && (purchaseRow.status === "paid" || purchaseRow.status === "admin_grant");
-  let subIncluded = (mode === "subscription" || mode === "both") && allowedTiers.includes(callerTier);
-  let isFree = mode === "free" && allowedTiers.includes(callerTier);
-  let hasAccess = !!(paidPurchase || isFree || subIncluded);
-  let ctaType = hasAccess ? "read" : (mode === "purchase" || (mode === "both" && priceCents > 0)) ? "buy" : mode === "subscription" ? "subscribe" : (row.preview_text ? "preview" : "subscribe");
-  let accessLabel = mode === "free" ? "Free" : mode === "purchase" ? (priceCents > 0 ? `$${(priceCents / 100).toFixed(2)}` : "Paid") : mode === "subscription" ? (allowedTiers.includes("pro") ? "Pro & Premium" : allowedTiers.includes("premium") ? "Premium" : "Members") : (priceCents > 0 ? `$${(priceCents / 100).toFixed(2)} or Plan` : "Included in Plan");
+  let isPriced = priceCents > 0;
+  let mode = LIB_ACCESS_MODES.includes(String(row.access_mode || "").toLowerCase()) ? String(row.access_mode).toLowerCase() : (isPriced ? "purchase" : allowedTiers.includes("free") ? "free" : "subscription");
+  let paidPurchase = !!(purchaseRow && (purchaseRow.status === "paid" || purchaseRow.status === "admin_grant"));
+  let tier = LIB_TIERS.includes(String(callerTier || "").toLowerCase()) ? String(callerTier).toLowerCase() : "free";
+  let isFree = !1, subIncluded = !1, hasAccess = !1, discountPct = 0, effectivePriceCents = 0, ctaType = "read", accessLabel = "Free";
+  if (isPriced) {
+    subIncluded = !paidPurchase && tier === "premium";
+    hasAccess = paidPurchase || subIncluded;
+    discountPct = paidPurchase ? 0 : tier === "premium" ? 100 : tier === "pro" ? 50 : 0;
+    effectivePriceCents = hasAccess ? 0 : tier === "pro" ? Math.round(priceCents * 0.5) : priceCents;
+    ctaType = hasAccess ? "read" : "buy";
+    accessLabel = paidPurchase ? "Owned" : subIncluded ? "Free with Premium" : `$${(effectivePriceCents / 100).toFixed(2)}`;
+  } else if (mode === "subscription") {
+    subIncluded = !paidPurchase && allowedTiers.includes(tier);
+    hasAccess = paidPurchase || subIncluded;
+    ctaType = hasAccess ? "read" : "subscribe";
+    accessLabel = paidPurchase ? "Owned" : (allowedTiers.includes("pro") ? "Pro & Premium" : "Premium");
+  } else {
+    isFree = !0;
+    hasAccess = !0;
+    ctaType = "read";
+    accessLabel = "Free";
+  }
   let lowestPaidTier = allowedTiers.includes("pro") ? "pro" : allowedTiers.includes("premium") ? "premium" : "pro";
-  return { allowedTiers, accessMode: mode, priceCents, currency: String(row.currency || "USD").toUpperCase(), owned: !!paidPurchase, subIncluded: !!subIncluded, isFree: !!isFree, hasAccess, canDownload: hasAccess, ctaType, accessLabel, lowestPaidTier };
+  return { allowedTiers, accessMode: mode, priceCents, effectivePriceCents, discountPct, currency: String(row.currency || "USD").toUpperCase(), owned: paidPurchase, subIncluded, isFree, hasAccess, canDownload: hasAccess, ctaType, accessLabel, lowestPaidTier };
 }
 function parseAllowedTiers(raw, fallbackAll = !0) {
   let arr = raw;
@@ -3093,27 +3109,38 @@ async function sn(e, t, n, a) {
     let id = libBuyM[1];
     let row = await t.DB.prepare("SELECT * FROM library_books WHERE id = ? AND status = 'published'").bind(id).first();
     if (!row) return S({ error: "Book not found." }, 404);
+    let ctx = await resolveCallerCtx(t, e);
     let pur = await t.DB.prepare("SELECT * FROM book_purchases WHERE owner = ? AND book_id = ?").bind(ses.owner, id).first();
-    if (pur && (pur.status === "paid" || pur.status === "admin_grant")) {
+    let acc = deriveBookAccess(row, ctx.tier, pur);
+    if (acc.owned) {
       return S({ ok: !0, alreadyOwned: !0, message: "You already own this book." });
     }
-    let mode = String(row.access_mode || "free"), priceCents = Math.max(0, Math.floor(Number(row.price_cents || 0)));
-    if ((mode !== "purchase" && mode !== "both") || priceCents <= 0) {
+    if (acc.hasAccess) {
+      return S({ ok: !0, alreadyOwned: !0, message: ctx.tier === "premium" ? "Included free with your Premium plan — you can read and download it right away." : "This book is free to read and download." });
+    }
+    if (acc.effectivePriceCents <= 0) {
       return S({ ok: !1, error: "This book is not configured for individual purchase." }, 400);
     }
     if (!t.STRIPE_SECRET_KEY) {
-      return S({ ok: !1, configured: !1, message: "Direct book checkout is not configured yet. No charge was made and no purchase was recorded." });
+      let fmtEff = `$${(acc.effectivePriceCents / 100).toFixed(2)}`;
+      let msg = acc.discountPct === 50
+        ? `Direct book checkout (${fmtEff} with your 50% Pro discount) is not configured yet. No charge was made and no purchase was recorded.`
+        : `Direct book checkout (${fmtEff}) is not configured yet. No charge was made and no purchase was recorded.`;
+      return S({ ok: !1, configured: !1, tier: ctx.tier, priceCents: acc.priceCents, effectivePriceCents: acc.effectivePriceCents, discountPct: acc.discountPct, message: msg });
     }
     let body = new URLSearchParams({
       mode: "payment",
       "line_items[0][price_data][currency]": String(row.currency || "usd").toLowerCase(),
       "line_items[0][price_data][product_data][name]": row.title,
-      "line_items[0][price_data][unit_amount]": String(priceCents),
+      "line_items[0][price_data][unit_amount]": String(acc.effectivePriceCents),
       "line_items[0][quantity]": "1",
       client_reference_id: ses.owner,
       "metadata[kind]": "book_purchase",
       "metadata[owner]": ses.owner,
       "metadata[book_id]": id,
+      "metadata[tier]": ctx.tier,
+      "metadata[list_price_cents]": String(acc.priceCents),
+      "metadata[discount_pct]": String(acc.discountPct),
       success_url: `${n.origin}/library/${encodeURIComponent(id)}?purchased=1`,
       cancel_url: `${n.origin}/library/${encodeURIComponent(id)}`,
     });
@@ -3121,9 +3148,9 @@ async function sn(e, t, n, a) {
     let sj = await sr.json().catch(() => ({}));
     if (!sr.ok || !sj.url) return S({ ok: !1, configured: !0, error: "Could not start checkout right now. Please try again." }, 502);
     let now = Date.now();
-    await t.DB.prepare("INSERT INTO book_purchases (id, owner, book_id, status, amount_cents, currency, provider, provider_ref, created_at, updated_at) VALUES (?, ?, ?, 'pending', ?, ?, 'stripe', ?, ?, ?) ON CONFLICT(owner, book_id) DO UPDATE SET status = 'pending', provider_ref = excluded.provider_ref, updated_at = excluded.updated_at")
-      .bind("pur_" + ce().slice(0, 16), ses.owner, id, priceCents, String(row.currency || "USD").toUpperCase(), sj.id || "", now, now).run();
-    return S({ ok: !0, configured: !0, url: sj.url });
+    await t.DB.prepare("INSERT INTO book_purchases (id, owner, book_id, status, amount_cents, currency, provider, provider_ref, created_at, updated_at) VALUES (?, ?, ?, 'pending', ?, ?, 'stripe', ?, ?, ?) ON CONFLICT(owner, book_id) DO UPDATE SET status = 'pending', amount_cents = excluded.amount_cents, provider_ref = excluded.provider_ref, updated_at = excluded.updated_at")
+      .bind("pur_" + ce().slice(0, 16), ses.owner, id, acc.effectivePriceCents, String(row.currency || "USD").toUpperCase(), sj.id || "", now, now).run();
+    return S({ ok: !0, configured: !0, url: sj.url, effectivePriceCents: acc.effectivePriceCents, discountPct: acc.discountPct });
   }
   let libDetailM = /^\/api\/library\/([a-z0-9_-]{4,64})$/i.exec(s);
   if (libDetailM && r === "GET") {
@@ -3161,7 +3188,7 @@ async function sn(e, t, n, a) {
       t.DB.prepare("SELECT book_id, AVG(rating) AS avg_r, COUNT(*) AS cnt FROM book_reviews GROUP BY book_id").all(),
     ]);
     let revMap = new Map((revRows.results || []).map((x) => [x.book_id, { avg: Number(x.avg_r || 0), count: Number(x.cnt || 0) }]));
-    return S({ ok: !0, storage: t.BOOKS ? "r2" : "d1", maxBytes: t.BOOKS ? 104857600 : 26214400, books: (rows.results || []).map((row) => formatLibBook(row, "premium", !0, { reviewAgg: revMap.get(row.id) || { avg: 0, count: 0 } })) });
+    return S({ ok: !0, storage: t.BOOKS ? "r2" : "d1", maxBytes: t.BOOKS ? 104857600 : 26214400, books: (rows.results || []).map((row) => formatLibBook(row, "free", !0, { reviewAgg: revMap.get(row.id) || { avg: 0, count: 0 } })) });
   }
   let admRevM = /^\/api\/admin\/library\/([a-z0-9_-]{4,64})\/reviews$/i.exec(s);
   if (admRevM && r === "GET") {
@@ -3200,6 +3227,8 @@ async function sn(e, t, n, a) {
     let accessMode = b.accessMode !== undefined ? String(b.accessMode).toLowerCase() : (existing?.access_mode || "free");
     if (!LIB_ACCESS_MODES.includes(accessMode)) accessMode = "free";
     let priceCents = b.priceCents !== undefined ? Math.max(0, Math.floor(Number(b.priceCents || 0))) : Number(existing?.price_cents || 0);
+    if (priceCents > 0 && accessMode === "free") accessMode = "purchase";
+    if (priceCents === 0 && accessMode === "purchase") accessMode = "free";
     let currency = String(b.currency !== undefined ? b.currency : (existing?.currency || "USD")).toUpperCase().slice(0, 3) || "USD";
     let pageCount = b.pageCount !== undefined ? Math.max(0, Math.floor(Number(b.pageCount || 0))) : Number(existing?.page_count || 0);
     let takeaways = b.takeaways !== undefined ? parseTakeaways(b.takeaways) : parseTakeaways(existing?.takeaways_json || "[]");
@@ -3242,7 +3271,7 @@ async function sn(e, t, n, a) {
     }
     await logAdminAction(t, adm.actorEmail, existing ? "book.update" : "book.create", "book", id, `${title} (${status}, ${accessMode})`);
     let saved = await t.DB.prepare("SELECT * FROM library_books WHERE id = ?").bind(id).first();
-    return S({ ok: !0, book: formatLibBook(saved, "premium", !0) });
+    return S({ ok: !0, book: formatLibBook(saved, "free", !0) });
   }
   if (s === "/api/admin/library/chunk" && r === "POST") {
     let adm = await requireAdmin(t, e);
@@ -4688,7 +4717,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   return secure(new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } }));
 }
 
-const APP_BUILD = "1.001-07F06C";
+const APP_BUILD = "1.001-369481";
 function cachePolicy(pathname, res) {
   const h = new Headers(res.headers);
   const p = String(pathname || "/").toLowerCase();

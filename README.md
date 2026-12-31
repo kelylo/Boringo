@@ -18,7 +18,7 @@ Boringo V1.001 is a calm, liquid-glass Progressive Web App (PWA) combining daily
 3. **Library (`/library`)** — Digital bookstore & personal reading space:
    - **Discover:** Featured book spotlight, Popular books carousel, Explore Collections (populated categories only), and New Releases.
    - **My Library:** Continue Reading tracker with page/percentage progress, owned purchases, subscription-included titles, and added free books.
-   - **Book Details (`/library/:id`):** Full description, "What you'll learn" takeaways, sample preview excerpt, genuine 5-star reader ratings & reviews (1 per user, editable, `Verified purchase` badge only on verified paid orders), honest purchase/entitlement states, and short-lived protected downloads.
+   - **Book Details (`/library/:id`):** Full description, "What you'll learn" takeaways, sample preview excerpt, genuine 5-star reader ratings & reviews (1 per user, editable, `Verified purchase` badge only on verified paid orders), automatic tier-based pricing (`$0` = Free for everyone; priced books = full price for **Free**, **50% off** for **Pro**, **free** for **Premium**), honest purchase/entitlement states, and short-lived protected downloads.
 4. **Progress (`/progress`)** — Target pacing, **Drift & Pace Radar**, consistency calendar, *"Who you showed up for"* motivator summary, 6-month trend, weekly reflection, and scrollbar-free Share Cards (`Ring`, `Glass`, `Editorial`).
 5. **Settings (`/settings`)** — Consolidated into 4 clean groups: **Account & Plan**, **Target, Motivators & Reminders**, **Sharing & Appearance**, and **Data, Ads & About**. No admin links are shown to regular users.
 

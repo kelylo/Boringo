@@ -243,7 +243,7 @@ function sectionBody() {
           <tbody>${list.map((b) => `<tr>
             <td><div class="adm-cell-book">${b.coverData ? `<img class="adm-thumb" src="${esc(b.coverData)}" alt="">` : `<div class="adm-thumb">PDF</div>`}<div class="adm-cell-main"><b>${esc(b.title)}${b.featured ? ' <span class="pill ac" style="margin-left:4px">Featured</span>' : ""}</b><small>${esc(b.author || "No author")} · ${esc(b.category)} · ${fmtBytes(b.fileSize)}</small></div></div></td>
             <td><span class="pill ${b.status === "published" ? "ok" : b.status === "draft" ? "warn" : ""}">${esc(b.status)}</span></td>
-            <td><b>${esc(b.accessLabel)}</b><div style="font-size:11px;color:var(--mu)">${esc(b.accessMode)}${b.allowedTiers.length ? " · " + b.allowedTiers.join("/") : ""}</div></td>
+            <td><b>${b.priceCents > 0 ? fmtMoney(b.priceCents, b.currency) : "Free"}</b><div style="font-size:11px;color:var(--mu)">${b.priceCents > 0 ? `Pro ${fmtMoney(Math.round(b.priceCents * 0.5), b.currency)} (50% off) · Premium Free` : "Free for all plans"}</div></td>
             <td>${b.reviewCount ? `★ ${b.avgRating} (${b.reviewCount})` : `<span style="color:var(--mu)">No reviews</span>`}</td>
             <td>${b.downloads}</td>
             <td><div class="adm-acts">
@@ -495,6 +495,7 @@ function openBookModal(book) {
         <div><label class="lbl">Access mode</label><select class="in" id="bf-mode"><option value="free"${(book?.accessMode || "free") === "free" ? " selected" : ""}>Free</option><option value="purchase"${book?.accessMode === "purchase" ? " selected" : ""}>Individual purchase</option><option value="subscription"${book?.accessMode === "subscription" ? " selected" : ""}>Subscription only</option><option value="both"${book?.accessMode === "both" ? " selected" : ""}>Subscription or purchase</option></select></div>
         <div><label class="lbl">Price (USD)</label><input class="in" id="bf-price" type="number" min="0" step="0.01" value="${book?.priceCents ? (book.priceCents / 100).toFixed(2) : "0.00"}"></div>
       </div>
+      <small style="color:var(--mu);margin-top:-2px">$0.00 = Free for everyone · Any price &gt; $0.00 = Normal price for Free, 50% off for Pro, Free for Premium.</small>
       <div class="adm-row2">
         <div><label class="lbl">Page count (optional)</label><input class="in" id="bf-pages" type="number" min="0" value="${Number(book?.pageCount || 0)}"></div>
         <div style="display:flex;align-items:flex-end;padding-bottom:6px"><label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:700"><input type="checkbox" id="bf-feat"${book?.featured ? " checked" : ""} style="accent-color:#A8CF00;width:16px;height:16px"> Feature on Library home</label></div>
@@ -518,6 +519,13 @@ function openBookModal(book) {
   dlg.querySelector("#bf-sf").onclick = () => { srcMode = "file"; dlg.querySelector("#bf-file-box").hidden = false; dlg.querySelector("#bf-url-box").hidden = true; dlg.querySelector("#bf-sf").classList.add("pri"); dlg.querySelector("#bf-su").classList.remove("pri"); };
   dlg.querySelector("#bf-su").onclick = () => { srcMode = "url"; dlg.querySelector("#bf-file-box").hidden = true; dlg.querySelector("#bf-url-box").hidden = false; dlg.querySelector("#bf-su").classList.add("pri"); dlg.querySelector("#bf-sf").classList.remove("pri"); };
   dlg.querySelector("#bf-file").onchange = (e) => { fileObj = e.target.files?.[0] || null; };
+  dlg.querySelector("#bf-price").oninput = (e) => {
+    const val = Number(e.target.value || 0);
+    const ms = dlg.querySelector("#bf-mode");
+    if (!ms) return;
+    if (val > 0 && ms.value === "free") ms.value = "purchase";
+    else if (val <= 0 && ms.value === "purchase") ms.value = "free";
+  };
   dlg.querySelector("#bf-cov").onchange = async (e) => {
     const f = e.target.files?.[0]; if (!f) return;
     try { coverData = await resizeCover(f); dlg.querySelector("#bf-cov-p").innerHTML = `<img class="adm-cov-prev" src="${esc(coverData)}" alt="">`; showErr(""); }

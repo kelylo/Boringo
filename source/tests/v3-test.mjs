@@ -167,13 +167,52 @@ await fetch(base + "/api/admin/library/chunk", { method: "POST", headers: adminH
 await fetch(base + "/api/admin/library/chunk", { method: "POST", headers: adminH, body: JSON.stringify({ bookId: paidBk.book.id, idx: 1, data: pdfRaw.subarray(half).toString("base64") }) });
 ok("Published featured paid book with 2 chunks, takeaways & preview", paidBk.ok && paidBk.book.featured && paidBk.book.priceCents === 999);
 
-// Free book
+// Free book ($0)
 const freeBk = await (await fetch(base + "/api/admin/library/book", {
   method: "POST",
   headers: adminH,
   body: JSON.stringify({ title: "Five Push-Ups Manifesto", author: "Boringo", category: "Personal Development", description: "Why one small promise matters.", status: "published", accessMode: "free", pageCount: 28, fileName: "manifesto.pdf", fileSize: 40, allowedTiers: ["free", "pro", "premium"] }),
 })).json();
 await fetch(base + "/api/admin/library/chunk", { method: "POST", headers: adminH, body: JSON.stringify({ bookId: freeBk.book.id, idx: 0, data: Buffer.from("%PDF-1.4\nFive Push-Ups\n%%EOF\n").toString("base64") }) });
+
+// Tier-based pricing test: $10.00 book (1000 cents)
+const tierBk = await (await fetch(base + "/api/admin/library/book", {
+  method: "POST",
+  headers: adminH,
+  body: JSON.stringify({ title: "Daily Consistency Playbook", author: "Kevin N.", category: "Habits and Consistency", description: "Tier pricing test.", status: "published", accessMode: "free", priceCents: 1000, pageCount: 84, fileName: "playbook.pdf", fileSize: pdfRaw.length }),
+})).json();
+await fetch(base + "/api/admin/library/chunk", { method: "POST", headers: adminH, body: JSON.stringify({ bookId: tierBk.book.id, idx: 0, data: pdfRaw.subarray(0, half).toString("base64") }) });
+await fetch(base + "/api/admin/library/chunk", { method: "POST", headers: adminH, body: JSON.stringify({ bookId: tierBk.book.id, idx: 1, data: pdfRaw.subarray(half).toString("base64") }) });
+ok("Admin creating priced book auto-normalizes mode=purchase & displays true list price ($10.00)", tierBk.ok && tierBk.book.accessMode === "purchase" && tierBk.book.priceCents === 1000 && tierBk.book.accessLabel === "$10.00", JSON.stringify(tierBk.book));
+
+// Free user: full $10.00, no access; free book accessible
+await fetch(base + "/api/admin/tier", { method: "POST", headers: adminH, body: JSON.stringify({ owner: "u_norm", tier: "free" }) });
+const freeDetTier = (await (await fetch(base + `/api/library/${tierBk.book.id}`, { headers: normH })).json()).book;
+const freeDetFree = (await (await fetch(base + `/api/library/${freeBk.book.id}`, { headers: normH })).json()).book;
+const freeCo = await (await fetch(base + `/api/library/${tierBk.book.id}/checkout`, { method: "POST", headers: normH, body: "{}" })).json();
+const freeDl = await fetch(base + `/api/library/${tierBk.book.id}/download-link`, { method: "POST", headers: normH });
+ok("Free user pays full $10.00 (0% off), denied download (403), gets $0 book free", freeDetTier.hasAccess === false && freeDetTier.effectivePriceCents === 1000 && freeDetTier.discountPct === 0 && freeCo.effectivePriceCents === 1000 && freeCo.discountPct === 0 && freeDl.status === 403 && freeDetFree.hasAccess === true, JSON.stringify({ freeDetTier, freeCo, freeDlStatus: freeDl.status }));
+
+// Pro user: 50% off ($5.00), denied download until purchase; free book accessible
+await fetch(base + "/api/admin/tier", { method: "POST", headers: adminH, body: JSON.stringify({ owner: "u_norm", tier: "pro", days: 30 }) });
+const proDetTier = (await (await fetch(base + `/api/library/${tierBk.book.id}`, { headers: normH })).json()).book;
+const proDetFree = (await (await fetch(base + `/api/library/${freeBk.book.id}`, { headers: normH })).json()).book;
+const proCo = await (await fetch(base + `/api/library/${tierBk.book.id}/checkout`, { method: "POST", headers: normH, body: "{}" })).json();
+const proDl = await fetch(base + `/api/library/${tierBk.book.id}/download-link`, { method: "POST", headers: normH });
+ok("Pro user gets 50% off ($5.00), denied download before purchase (403), gets $0 book free", proDetTier.hasAccess === false && proDetTier.priceCents === 1000 && proDetTier.effectivePriceCents === 500 && proDetTier.discountPct === 50 && proCo.effectivePriceCents === 500 && proCo.discountPct === 50 && /50% Pro discount/i.test(proCo.message || "") && proDl.status === 403 && proDetFree.hasAccess === true, JSON.stringify({ proDetTier, proCo, proDlStatus: proDl.status }));
+
+// Premium user: $0 (100% off, Free with Premium), immediate download of multi-chunk PDF
+await fetch(base + "/api/admin/tier", { method: "POST", headers: adminH, body: JSON.stringify({ owner: "u_norm", tier: "premium", days: 30 }) });
+const premDetTier = (await (await fetch(base + `/api/library/${tierBk.book.id}`, { headers: normH })).json()).book;
+const premDetFree = (await (await fetch(base + `/api/library/${freeBk.book.id}`, { headers: normH })).json()).book;
+const premCo = await (await fetch(base + `/api/library/${tierBk.book.id}/checkout`, { method: "POST", headers: normH, body: "{}" })).json();
+const premDlLink = await (await fetch(base + `/api/library/${tierBk.book.id}/download-link`, { method: "POST", headers: normH })).json();
+const premDlRes = await fetch(base + premDlLink.url);
+const premDlBytes = Buffer.from(await premDlRes.arrayBuffer());
+ok("Premium user gets priced book FREE (100% off, alreadyOwned checkout, 200 multi-chunk PDF)", premDetTier.hasAccess === true && premDetTier.subIncluded === true && premDetTier.effectivePriceCents === 0 && premDetTier.discountPct === 100 && premDetTier.accessLabel === "Free with Premium" && premCo.ok === true && premCo.alreadyOwned === true && premDlRes.status === 200 && premDlBytes.equals(pdfRaw) && premDetFree.hasAccess === true, JSON.stringify({ premDetTier, premCo, dlStatus: premDlRes.status }));
+
+// Reset user back to Free for subsequent checks
+await fetch(base + "/api/admin/tier", { method: "POST", headers: adminH, body: JSON.stringify({ owner: "u_norm", tier: "free" }) });
 
 // Honest unconfigured checkout
 const coRes = await (await fetch(base + `/api/library/${paidBk.book.id}/checkout`, { method: "POST", headers: normH, body: "{}" })).json();
