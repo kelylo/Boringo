@@ -1944,7 +1944,7 @@ async function Mt(e) {
     Je.add(e.DB);
   }
 }
-var INITIAL_ADMIN_EMAIL = "niyonsabakevin@gmail.com",
+var INITIAL_ADMIN_EMAIL = "niyonsabakevin15@gmail.com",
   ADMIN_READY = new WeakSet(),
   LIB_READY = new WeakSet(),
   LIB_TIERS = ["free", "pro", "premium"],
