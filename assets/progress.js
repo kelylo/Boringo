@@ -90,30 +90,37 @@ export default function mountProgress(root) {
           </article>
 
           <article class="card pr3-radar">
-            <div class="ch"><h3>Drift &amp; Pace Radar</h3><span class="pill${tier === "free" ? "" : " ok"}">${tier === "free" ? "Preview" : tier.toUpperCase()}</span></div>
+            <div class="ch"><h3>Drift &amp; Pace Radar</h3><span class="pill${tier === "free" ? "" : " ok"}">${tier === "free" ? "PRO" : tier.toUpperCase()}</span></div>
             <div class="pr3-rgrid">
               <div><small>28-day rhythm</small><b>${drift.rate}%</b></div>
-              <div><small>Strongest day</small><b>${drift.strongest ? esc(drift.strongest.name.slice(0, 3)) + " (" + drift.strongest.rate + "%)" : "Building…"}</b></div>
-              <div><small>Watch out for</small><b>${drift.weakest ? esc(drift.weakest.name.slice(0, 3)) + " (" + drift.weakest.rate + "%)" : "Steady"}</b></div>
+              ${tier === "free"
+                ? `<div class="pr3-lock-cell"><small>Strongest day</small><button type="button" class="pr3-lock-btn" data-a="plans">Pro</button></div>
+                   <div class="pr3-lock-cell"><small>Watch out for</small><button type="button" class="pr3-lock-btn" data-a="plans">Pro</button></div>`
+                : `<div><small>Strongest day</small><b>${drift.strongest ? esc(drift.strongest.name.slice(0, 3)) + " (" + drift.strongest.rate + "%)" : "Building…"}</b></div>
+                   <div><small>Watch out for</small><b>${drift.weakest ? esc(drift.weakest.name.slice(0, 3)) + " (" + drift.weakest.rate + "%)" : "Steady"}</b></div>`}
             </div>
-            ${tier === "free" ? `<button type="button" class="lnk" data-a="plans" style="margin-top:8px">Unlock deep weekly trend reports in Pro &rarr;</button>` : `<p class="note" style="margin:8px 0 0">${drift.recovered} explicit recoveries/skips recorded across the last 28 days.</p>`}
+            ${tier === "free"
+              ? `<button type="button" class="lnk" data-a="plans" style="margin-top:8px">Unlock strongest &amp; riskiest days + recovery stats in Pro &rarr;</button>`
+              : `<p class="note" style="margin:8px 0 0">${drift.recovered} explicit recoveries/skips recorded across the last 28 days.</p>`}
           </article>
 
           <article class="card">
             <div class="igm" style="margin-bottom:10px">
-              <button type="button" class="ib" data-a="pm" aria-label="Previous month">&lsaquo;</button>
-              <b>${monthLabel(curMonth)}</b>
+              <button type="button" class="ib" data-a="pm" aria-label="Previous month${tier === "free" ? " (Pro)" : ""}">&lsaquo;</button>
+              <b>${monthLabel(curMonth)}${tier === "free" ? ` <small class="mu" style="font-weight:700">(Current)</small>` : ""}</b>
               <button type="button" class="ib" data-a="nm" aria-label="Next month"${isThisMonth ? " disabled" : ""}>&rsaquo;</button>
             </div>
             ${st.empty ? `<p class="note" style="text-align:center;margin:14px 0">Nothing ticked in ${monthLabel(curMonth)} yet. Every completed action builds your record here.</p>` : calHtml}
           </article>
 
-          ${hist.length > 1 ? `<article class="card"><div class="ch"><h3>Consistency trend</h3><small class="mu">Last ${hist.length} months</small></div>${areaChart([{ v: hist.map((m) => m.ticks.rate ?? 0), c: "var(--c2)" }], hist.map((m) => monthLabel(m.month).slice(0, 3)), [], { h: 140, label: "Monthly completion", unit: "% done" })}</article>` : ""}
+          ${tier === "free"
+            ? `<article class="card pr3-procard"><div class="ch"><h3>6-month trend &amp; CSV report</h3><span class="pill">PRO</span></div><p class="note" style="margin:0 0 10px">See long-term consistency curves, browse past-month archives, and export your full progress history as CSV.</p><button type="button" class="btn sm" data-a="plans">Unlock with Pro</button></article>`
+            : `<article class="card"><div class="ch"><h3>Consistency trend</h3><button type="button" class="btn sm o" data-a="expcsv">Export CSV</button></div>${hist.length > 1 ? areaChart([{ v: hist.map((m) => m.ticks.rate ?? 0), c: "var(--c2)" }], hist.map((m) => monthLabel(m.month).slice(0, 3)), [], { h: 140, label: "Monthly completion", unit: "% done" }) : `<p class="note" style="margin:4px 0 0">Your 6-month chart fills in automatically after two active months. Use Export CSV anytime for your current report.</p>`}</article>`}
         </div>
 
         <div class="pr3-col">
           <article class="card">
-            <div class="ch"><h3>Who you showed up for</h3><small class="mu">${list.length} added</small></div>
+            <div class="ch"><h3>Who you showed up for</h3><small class="mu">${tier === "free" ? `${list.length} / 3` : `${list.length} added`}</small></div>
             ${motStats.length ? `<div class="pr3-mots">${motStats.map((m, i) => `<div class="pr3-mrow"><span class="pr3-mname"><i class="igdot" style="background:${pal(i)}"></i>${esc(m.name)}</span><div class="t3-bar sm"><i style="width:${m.rate ?? 0}%;background:${pal(i)}"></i></div><b>${m.done}</b></div>`).join("")}</div>` : `<p class="note" style="margin:0 0 12px">Add someone or something meaningful below — 1 action credits all linked motivators without duplicate ticks.</p>`}
             <form id="motadd" autocomplete="off" class="pr3-madd">
               <div class="mot-add-row"><input class="in" id="mnm" maxlength="40" placeholder="Add a motivator (person, goal, promise)" required aria-label="Motivator name"><button type="submit" class="btn sm">Add</button></div>
@@ -141,8 +148,28 @@ export default function mountProgress(root) {
     const b = ev.target.closest("[data-a]"); if (!b) return;
     const a = b.dataset.a, v = b.dataset.v;
     if (a === "plans") return openPlanSheet();
-    if (a === "pm") { curMonth = prevMonth(curMonth); render(); return; }
+    if (a === "pm") {
+      if (xGetTier() === "free") { toast("Browse past months archive in Pro"); openPlanSheet(); return; }
+      curMonth = prevMonth(curMonth); render(); return;
+    }
     if (a === "nm" && curMonth < monthKey(today())) { curMonth = nextMonth(curMonth); render(); return; }
+    if (a === "expcsv") {
+      if (xGetTier() === "free") { openPlanSheet(); return; }
+      const st = monthStats(getState(), curMonth, today());
+      const rows = [["Date", "Completed", "Scheduled", "Rest day", "Note"]];
+      for (const d of st.calendar || []) {
+        if (d.future) continue;
+        rows.push([d.date, String(d.done || 0), String(d.all || 0), d.rest ? "yes" : "no", ""]);
+      }
+      rows.push([], ["Motivator", "Dedications", "Scheduled", "Rate %", ""]);
+      for (const m of st.people || []) rows.push([`"${String(m.name || "").replace(/"/g, '""')}"`, String(m.done || 0), String(m.need || 0), String(m.rate ?? 0), ""]);
+      const csv = rows.map((r) => r.join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const u = URL.createObjectURL(blob), el = document.createElement("a");
+      el.href = u; el.download = `boringo-progress-${curMonth}.csv`; el.click();
+      setTimeout(() => URL.revokeObjectURL(u), 3000);
+      toast("Progress CSV exported"); return;
+    }
     if (a === "saverefl") {
       const txt = root.querySelector("#pr-refl")?.value.trim().slice(0, 300) || "";
       const ds = today(), wkKey = ds.slice(0, 7) + "-w" + Math.ceil(+ds.slice(8) / 7);
@@ -162,7 +189,9 @@ export default function mountProgress(root) {
   on(root, "submit", (ev) => {
     if (ev.target.id !== "motadd") return;
     ev.preventDefault();
-    const cur = getCircle().people || []; if (cur.length >= 24) return toast("Up to 24 motivators");
+    const cur = getCircle().people || [];
+    if (xGetTier() === "free" && cur.length >= 3) { toast("Free includes up to 3 motivators · Unlock unlimited in Pro"); openPlanSheet(); return; }
+    if (cur.length >= 24) return toast("Up to 24 motivators");
     const nm = root.querySelector("#mnm")?.value.trim().slice(0, 40) || "", wh = root.querySelector("#mwh")?.value.trim().slice(0, 160) || "";
     if (!nm) return;
     put("circle", { id: "circle", people: [...cur, { id: "p" + xId(), name: nm, what: wh }] });

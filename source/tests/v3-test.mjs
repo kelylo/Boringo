@@ -61,6 +61,17 @@ ok("Global scrollbar hiding rules present for sheets & shelves",
   rd("assets/styles.css").includes(".lb-shelf") &&
   rd("assets/styles.css").includes("scrollbar-width:none")
 );
+const stJs = rd("assets/store.js");
+const prJs = rd("assets/progress.js");
+ok("Share sheet is non-scrollable, Ring-only for Free, with stronger Pro/Premium value ladder",
+  stJs.includes("sh-stage") &&
+  !stJs.includes("sh-track") &&
+  stJs.includes("if(isFree)style=\"ring\"") &&
+  stJs.includes("Unlock Glass &amp; Editorial") &&
+  prJs.includes("cur.length >= 3") &&
+  prJs.includes("expcsv") &&
+  prJs.includes("Browse past months archive in Pro")
+);
 ok("Missed/overdue cards remain calm neutral surface (red text only)",
   rd("assets/styles.css").includes(".t3-missed{display:flex;flex-direction:column;gap:10px;padding:13px 14px;border-radius:18px;border:1px solid var(--ln);background:var(--sf);box-shadow:var(--sh)}")
 );

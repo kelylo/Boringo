@@ -7,6 +7,9 @@
   // Preserve plaintext variables set in the Cloudflare Dashboard across Git deploys.
   // (Encrypted secrets are always preserved automatically by Cloudflare.)
   "keep_vars": true,
+  "vars": {
+    "APP_URL": "https://boringo.kelylo.workers.dev"
+  },
   "observability": {
     "enabled": true,
     "traces": {

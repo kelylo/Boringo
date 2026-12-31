@@ -43,11 +43,13 @@ function _shareAvPref(){try{return localStorage.getItem("bc_share_av")!=="0"}cat
 function _shareEnPref(){try{return localStorage.getItem("bc_share_en")!=="0"}catch{return!0}}
 function xSharePrefs(){
   let fmt="ig_feed",style="ring",preset=0,customMsg="",slug="";
+  let isFree=xGetTier()==="free";
   try{
     let sf=localStorage.getItem("bc_share_fmt")||"ig_feed";
     if(SHARE_FORMATS[sf])fmt=sf;
     let ss=localStorage.getItem("bc_share_style")||"ring";
     if(SHARE_STYLES[ss])style=ss;
+    if(isFree)style="ring";
     let sp=parseInt(localStorage.getItem("bc_share_preset")||"0",10);
     if(sp>=0&&sp<SHARE_PRESETS.length)preset=sp;
     customMsg=localStorage.getItem("bc_share_msg")||"";
@@ -179,7 +181,7 @@ async function renderStreakCardCanvas(data,format="ig_feed",targetCv=null,styleO
   let badge=data.badge||data.stageName||"SHOWING UP";
   let first=(data.displayName||"").split(/\s+/)[0]||"";
   let disp=first.length>18?first.slice(0,17)+"\u2026":first;
-  let linkTxt=(!location.host||/^(127\.0\.0\.1|localhost)(:|$)/i.test(location.host))?"boringo.pages.dev":location.host;
+  let linkTxt=(!location.host||/^(127\.0\.0\.1|localhost)(:|$)/i.test(location.host))?"boringo.kelylo.workers.dev":location.host;
 
   // ── COMPOSITION 1: GLASS HERO ──
   if(style==="glass"){
@@ -452,7 +454,7 @@ async function syncPublicShareCard(data,opts={}){
 // ONE coherent combined share payload (Bible-verse analogy: card + short line + single destination link)
 function _singleSharePayload(data,msg,pubUrl){
   let clean=String(msg||"").trim()||data?.defaultMsg||SHARE_PRESETS[0].text;
-  let dest=pubUrl||"https://boringo.pages.dev";
+  let dest=pubUrl||"https://boringo.kelylo.workers.dev";
   return`${clean}\n${dest}`;
 }
 async function _downloadCanvas(cv,fname){
@@ -465,7 +467,8 @@ async function _downloadCanvas(cv,fname){
 async function xShareStreakCard(opts){
   let pr=xSharePrefs();
   let fmt=(opts&&SHARE_FORMATS[opts.format])?opts.format:pr.fmt;
-  let style=(opts&&SHARE_STYLES[opts.style])?opts.style:pr.style;
+  let isFree=xGetTier()==="free";
+  let style=isFree?"ring":((opts&&SHARE_STYLES[opts.style])?opts.style:pr.style);
   let spec=SHARE_FORMATS[fmt];
   let data=_buildShareData({...opts,style});
   let cv=await renderStreakCardCanvas(data,fmt,null,style);
@@ -484,18 +487,21 @@ async function xShareStreakCard(opts){
 function openShareSheet(initialFmt){
   const STYLES=["ring","glass","editorial"];
   const LABELS={ring:"Ring",glass:"Glass",editorial:"Editorial"};
+  const LOCK_SVG='<svg class="sh-lk-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8.5 11V8a3.5 3.5 0 017 0v3"/></svg>';
+  let tier=xGetTier(),isFree=tier==="free";
   let pr=xSharePrefs();
   let fmt=(initialFmt&&SHARE_FORMATS[initialFmt])?initialFmt:pr.fmt;
   if(fmt!=="ig_feed"&&fmt!=="ig_story"&&!initialFmt)fmt="ig_feed";
-  let style=STYLES.includes(pr.style)?pr.style:"ring";
+  let viewStyle=isFree?"ring":(STYLES.includes(pr.style)?pr.style:"ring");
   let showAv=pr.showPhoto,pubEn=pr.enabled;
-  let data=_buildShareData({showPhoto:showAv,style});
+  let data=_buildShareData({showPhoto:showAv,style:viewStyle});
   let msgDraft=pr.customMsg||data.defaultMsg||SHARE_PRESETS[0].text;
   let cachedSlug=pr.slug;
   let pubUrl=cachedSlug&&pubEn?`${location.origin}/s/${cachedSlug}`:"";
-  let styleBtn=(id)=>`<button type="button" class="${style===id?"on":""}" data-sh-style="${id}" aria-pressed="${style===id}">${LABELS[id]}</button>`;
+  const isLocked=(id)=>isFree&&id!=="ring";
+  let styleBtn=(id)=>`<button type="button" class="${viewStyle===id?"on":""}${isLocked(id)?" locked":""}" data-sh-style="${id}" aria-pressed="${viewStyle===id}">${LABELS[id]}${isLocked(id)?LOCK_SVG:""}</button>`;
   let fmtBtn=(id,lbl)=>`<button type="button" class="${fmt===id?"on":""}" data-sh-fmt="${id}" aria-pressed="${fmt===id}">${lbl}</button>`;
-  let html=`<div class="sh-sheet sh-simple">
+  let html=`<div class="sh-sheet sh-simple sh-noscroll">
     <div class="sh-toprow">
       <div class="sh-styles" role="group" aria-label="Card design">
         ${STYLES.map(styleBtn).join("")}
@@ -505,20 +511,20 @@ function openShareSheet(initialFmt){
         ${fmtBtn("ig_story","9:16")}
       </div>
     </div>
-    <div class="sh-carousel-wrap">
-      <div class="sh-track" data-sh-track tabindex="0" aria-label="Swipe or scroll to browse card designs">
-        ${STYLES.map(id=>`<div class="sh-slide" data-slide="${id}" data-fmt="${fmt}"><canvas class="sh-cv" data-sh-cv="${id}" aria-label="${LABELS[id]} card preview"></canvas></div>`).join("")}
+    <div class="sh-stage" data-sh-stage data-fmt="${fmt}">
+      <canvas class="sh-cv" data-sh-cv aria-label="Share card preview"></canvas>
+      <div class="sh-lock-ov" data-sh-lock hidden>
+        <span class="sh-lock-pill">${LOCK_SVG}<b>PRO</b> &middot; Unlock Glass &amp; Editorial</span>
       </div>
-      <div class="sh-dots" aria-hidden="true">${STYLES.map(id=>`<i data-dot="${id}" class="${style===id?"on":""}"></i>`).join("")}</div>
     </div>
     <input type="text" class="sh-cap" data-sh-msg maxlength="180" aria-label="Short caption" placeholder="Write a short message\u2026" value="${h(msgDraft)}">
     <div class="sh-bar-row">
       <label class="sh-tog sh-avtog"><input type="checkbox" data-sh-av${showAv?" checked":""}><span>Show profile picture</span></label>
       <button type="button" class="sh-linkbtn" data-sh-copy title="Copy link">Copy link</button>
     </div>
-    <div class="sh-cta-row">
+    <div class="sh-cta-row" data-sh-ctas>
       <button type="button" class="btn sh-pri" data-sh-primary>
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7M16 6l-4-4-4 4M12 2v13"/></svg>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13v5.2A1.8 1.8 0 006.8 20h10.4a1.8 1.8 0 001.8-1.8V13M12 4.2v10.3M8.4 7.8L12 4.2l3.6 3.6"/></svg>
         <span>Share</span>
       </button>
       <button type="button" class="btn o sh-dlbtn" data-sh-dl aria-label="Download PNG">
@@ -526,17 +532,33 @@ function openShareSheet(initialFmt){
         <span>Download</span>
       </button>
     </div>
+    <div class="sh-cta-row" data-sh-upctas hidden>
+      <button type="button" class="btn sh-pri" data-sh-upgrade>
+        <span>Unlock with Pro</span>
+      </button>
+      <button type="button" class="btn o sh-dlbtn" data-sh-ring>
+        <span>Back to Ring</span>
+      </button>
+    </div>
   </div>`;
   let dlEl=oe("Share your progress",html,async ev=>{
     let fb=ev.target.closest("[data-sh-fmt]");
-    if(fb){fmt=fb.dataset.shFmt;xSaveSharePrefs({fmt});syncUi();drawAll();return;}
+    if(fb){fmt=fb.dataset.shFmt;xSaveSharePrefs({fmt});syncUi();drawCard();return;}
     let sb=ev.target.closest("[data-sh-style]");
-    if(sb){style=sb.dataset.shStyle;xSaveSharePrefs({style});syncUi();scrollToStyle(style,!0);syncSrv(pubEn);return;}
+    if(sb){
+      viewStyle=sb.dataset.shStyle;
+      if(!isLocked(viewStyle))xSaveSharePrefs({style:viewStyle});
+      syncUi();drawCard();if(!isLocked(viewStyle))syncSrv(pubEn);
+      return;
+    }
+    if(ev.target.closest("[data-sh-ring]")){viewStyle="ring";syncUi();drawCard();return;}
+    if(ev.target.closest("[data-sh-upgrade]")){dlEl.close();St();return;}
     if(ev.target.closest("[data-sh-dl]")){
+      if(isLocked(viewStyle)){St();return;}
       xSaveSharePrefs({customMsg:msgDraft});
       try{
         let spec=SHARE_FORMATS[fmt];
-        let cv=await renderStreakCardCanvas(_buildShareData({showPhoto:showAv,message:msgDraft,style}),fmt,null,style);
+        let cv=await renderStreakCardCanvas(_buildShareData({showPhoto:showAv,message:msgDraft,style:viewStyle}),fmt,null,viewStyle);
         await _downloadCanvas(cv,spec.file);
         let url=pubEn?(pubUrl||""):"";
         let txt=_singleSharePayload(data,msgDraft,url);
@@ -545,17 +567,18 @@ function openShareSheet(initialFmt){
       return;
     }
     if(ev.target.closest("[data-sh-copy]")){
-      let url=pubEn?(pubUrl||(await ensureUrl())||"https://boringo.pages.dev"):"https://boringo.pages.dev";
+      let url=pubEn?(pubUrl||(await ensureUrl())||"https://boringo.kelylo.workers.dev"):"https://boringo.kelylo.workers.dev";
       try{await navigator.clipboard.writeText(url),F("Link copied")}catch{F(url)}
       return;
     }
     if(ev.target.closest("[data-sh-primary]")){
+      if(isLocked(viewStyle)){St();return;}
       xSaveSharePrefs({customMsg:msgDraft});
       let spec=SHARE_FORMATS[fmt];
       let url=pubEn?(pubUrl||(await ensureUrl())||""):"";
-      let curData=_buildShareData({showPhoto:showAv,message:msgDraft,style});
+      let curData=_buildShareData({showPhoto:showAv,message:msgDraft,style:viewStyle});
       let text=_singleSharePayload(curData,msgDraft,url);
-      let cv=await renderStreakCardCanvas(curData,fmt,null,style);
+      let cv=await renderStreakCardCanvas(curData,fmt,null,viewStyle);
       let blob=null;try{blob=await new Promise(res=>cv.toBlob(res,"image/png"))}catch{}
       if(!blob)return F("Could not create card.");
       let file=new File([blob],spec.file,{type:"image/png"});
@@ -568,42 +591,27 @@ function openShareSheet(initialFmt){
   });
   dlEl.classList.add("sh-dialog");
   dlEl.addEventListener("close",()=>dlEl.classList.remove("sh-dialog"),{once:!0});
-  let track=dlEl.querySelector("[data-sh-track]"),msgIn=dlEl.querySelector("[data-sh-msg]");
+  let stage=dlEl.querySelector("[data-sh-stage]"),cvEl=dlEl.querySelector("[data-sh-cv]"),msgIn=dlEl.querySelector("[data-sh-msg]");
+  let lockOv=dlEl.querySelector("[data-sh-lock]"),ctas=dlEl.querySelector("[data-sh-ctas]"),upCtas=dlEl.querySelector("[data-sh-upctas]");
   let syncUi=()=>{
+    let lk=isLocked(viewStyle);
     dlEl.querySelectorAll("[data-sh-fmt]").forEach(x=>{let on=x.dataset.shFmt===fmt;x.classList.toggle("on",on),x.setAttribute("aria-pressed",String(on))});
-    dlEl.querySelectorAll("[data-sh-style]").forEach(x=>{let on=x.dataset.shStyle===style;x.classList.toggle("on",on),x.setAttribute("aria-pressed",String(on))});
-    dlEl.querySelectorAll("[data-dot]").forEach(x=>x.classList.toggle("on",x.dataset.dot===style));
-    dlEl.querySelectorAll("[data-slide]").forEach(x=>x.dataset.fmt=fmt);
+    dlEl.querySelectorAll("[data-sh-style]").forEach(x=>{let on=x.dataset.shStyle===viewStyle;x.classList.toggle("on",on),x.setAttribute("aria-pressed",String(on))});
+    if(stage){stage.dataset.fmt=fmt;stage.classList.toggle("is-locked",lk)}
+    if(lockOv)lockOv.hidden=!lk;
+    if(ctas)ctas.hidden=lk;
+    if(upCtas)upCtas.hidden=!lk;
   };
-  let scrollToStyle=(id,smooth=!1)=>{
-    if(!track)return;
-    let slide=track.querySelector(`[data-slide="${id}"]`);
-    if(slide)track.scrollTo({left:slide.offsetLeft-(track.clientWidth-slide.clientWidth)/2,behavior:smooth?"smooth":"auto"});
+  let drawCard=()=>{
+    data=_buildShareData({showPhoto:showAv,message:msgDraft,style:viewStyle});
+    if(cvEl)renderStreakCardCanvas(data,fmt,cvEl,viewStyle).catch(()=>{});
   };
-  let drawAll=()=>{
-    data=_buildShareData({showPhoto:showAv,message:msgDraft,style});
-    STYLES.forEach(id=>{
-      let cv=dlEl.querySelector(`[data-sh-cv="${id}"]`);
-      if(cv)renderStreakCardCanvas(_buildShareData({showPhoto:showAv,message:msgDraft,style:id}),fmt,cv,id).catch(()=>{});
-    });
-  };
-  let sTimer=0;
-  track&&track.addEventListener("scroll",()=>{
-    clearTimeout(sTimer);
-    sTimer=setTimeout(()=>{
-      let mid=track.scrollLeft+track.clientWidth/2,best=style,bestD=1e9;
-      track.querySelectorAll("[data-slide]").forEach(sl=>{
-        let d=Math.abs((sl.offsetLeft+sl.clientWidth/2)-mid);
-        if(d<bestD){bestD=d;best=sl.dataset.slide}
-      });
-      if(best!==style){style=best;xSaveSharePrefs({style});syncUi();syncSrv(pubEn)}
-    },80);
-  },{passive:!0});
   let syncSeq=0;
   let syncSrv=async(includeOg=!0)=>{
     let my=++syncSeq;
+    let exportStyle=isLocked(viewStyle)?"ring":viewStyle;
     try{
-      let res=await syncPublicShareCard(data,{enabled:pubEn,showPhoto:showAv,includeOg,style});
+      let res=await syncPublicShareCard(_buildShareData({showPhoto:showAv,message:msgDraft,style:exportStyle}),{enabled:pubEn,showPhoto:showAv,includeOg,style:exportStyle});
       if(my!==syncSeq||!res)return null;
       cachedSlug=res.slug||cachedSlug;
       pubUrl=res.enabled&&res.slug?res.url:"";
@@ -612,14 +620,13 @@ function openShareSheet(initialFmt){
   };
   let ensureUrl=()=>syncSrv(!0);
   let avCk=dlEl.querySelector("[data-sh-av]");
-  avCk&&avCk.addEventListener("change",()=>{showAv=avCk.checked;xSaveSharePrefs({showPhoto:showAv});drawAll();syncSrv(!0)});
+  avCk&&avCk.addEventListener("change",()=>{showAv=avCk.checked;xSaveSharePrefs({showPhoto:showAv});drawCard();syncSrv(!0)});
   let msgTimer=0;
-  msgIn&&msgIn.addEventListener("input",()=>{msgDraft=msgIn.value;clearTimeout(msgTimer);msgTimer=setTimeout(drawAll,180)});
+  msgIn&&msgIn.addEventListener("input",()=>{msgDraft=msgIn.value;clearTimeout(msgTimer);msgTimer=setTimeout(drawCard,180)});
   msgIn&&msgIn.addEventListener("blur",()=>{xSaveSharePrefs({customMsg:msgDraft})});
-  syncUi();drawAll();setTimeout(()=>scrollToStyle(style,!1),20);syncSrv(pubEn);
+  syncUi();drawCard();syncSrv(pubEn);
   return dlEl;
 }
-document.addEventListener("click",e=>{e.target.closest("[data-open-share]")&&(e.preventDefault(),openShareSheet())});
 function da(){let S0=se(),e=_e(S0),wk=Ma(S0,at()),st=[["calm","Calm",0,"Start showing up."],["happy","Spark",3,"Three days steady."],["fire","Momentum",7,"A full week locked in."],["legend","Steady",30,"Thirty days strong."]],cur=[...st].reverse().find(x=>e.sk>=x[2])||st[0],nxt=st.find(x=>e.sk<x[2]),s=e.mood==="sad"||e.mood==="worried",dl=["S","M","T","W","T","F","S"];let dlEl=oe("Consistency stages",`<div class="bhero stage-hero"><img class="stage-main" src="/icons/stage/${e.mood}.svg?v=217" width="96" height="96" alt=""><b>${s?(e.mood==="sad"?"Time for a gentle restart":"Quiet yesterday"):e.sk>0?`${e.sk}-day streak`:cur[1]}</b><p>${s?(e.mood==="sad"?`Missed ${e.miss} planned days. One small tick today starts fresh.`:"Don\u2019t miss twice. One small tick today keeps your rhythm."):`${cur[1]} \xB7 ${cur[3]}`}</p><div class="stage-dots" aria-label="Last 7 days">${wk.map(x=>{let full=x.p>=100,lit=x.p!==null&&x.p>0;return`<span class="${full?"f":lit?"p":""}">${dl[new Date(x.ds+"T12:00:00Z").getUTCDay()]}</span>`}).join("")}</div>${nxt?`<div class="bnext"><span>${e.sk} / ${nxt[2]} days to <b>${nxt[1]}</b></span><i style="--p:${Math.min(1,e.sk/nxt[2])}"></i></div>`:`<div class="bnext"><span>Top stage unlocked. Keep it simple.</span></div>`}<button type="button" class="btn wide stage-share" data-share-streak><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7M16 6l-4-4-4 4M12 2v13"/></svg>Share streak card</button></div><div class="bgrid stage-grid">${st.map(([k,nm,dy])=>{let got=e.sk>=dy;return`<div class="bcell${got?" got":""}${cur[0]===k?" cur":""}"><img src="/icons/stage/${k}.svg?v=217" width="52" height="52" alt="" class="${got?"":"stage-lock"}"><b>${nm}</b><small>${dy===0?"Day 1":dy+" days"}</small></div>`}).join("")}</div>`,ev=>{if(ev.target.closest("[data-share-streak]"))openShareSheet()});return dlEl}document.addEventListener("click",e=>{e.target.closest(".top .mz, .brand .mz")&&(e.preventDefault(),da())});function ja(){if(document.querySelector("#sheet[open]"))return;let{cur:e}=ft(_e(se()).sk);if(!e)return;let t=0;try{t=+localStorage.getItem("bc_buddy")||0}catch{}let a=W.indexOf(e)+1;if(!(a<=t)){try{localStorage.setItem("bc_buddy",a)}catch{}t===0&&a>1||setTimeout(()=>{b.burst(),oe("New companion!",`<div class="bhero">${Ae(e.key,140)}<b>Meet ${e.name}</b><p>${h(e.line)}</p></div><div class="row end"><button class="btn" data-close>Keep going</button></div>`)},600)}}var Qe=!1;function Ia(){if(Qe)return;Qe=!0,Ze(),pe(Ze),xBoot();let e=()=>{Ht(),Ve(),De()};ze()&&!pt().last?J().finally(e):(e(),J()),pe(Ve),pe(De)}var Ee=["name","goal","stage","start","date","dlabel","avatar","theme","size"];function Ve(){let e=Y(),t=e.profile,a=b.data(),s=+a.pat||0;if(t&&(+t.at||0)>s){let n=!1;for(let r of Ee)t[r]!==void 0&&a[r]!==t[r]&&(b.st(r,t[r]),n=!0);b.st("pat",+t.at||0),n&&(b.prof(),b.tick(),b.ap?.())}else if(!t&&Ee.some(n=>a[n])||t&&s>(+t.at||0)){let n=s||(e.u?Date.now():1e3);A("prefs",{...e,id:"prefs",profile:{...Object.fromEntries(Ee.filter(r=>a[r]!==void 0).map(r=>[r,a[r]])),at:n}},{seed:!e.u&&!s})}}function De(){let e=b.data(),t=z("prefs","lib"),a=e.ck||e.libst||e.mylib||e.libed||e.road,s=+e.xat||0;if(t&&(+t.at||0)>s){let n=!e.xm&&a,r=(c=[],i=[])=>[...c,...i.filter(l=>!c.some(p=>p.id===l.id))],o=n?{ck:{...t.ck,...e.ck},libst:{...t.libst,...e.libst},mylib:r(t.mylib,e.mylib),libed:{...t.libed,...e.libed},road:e.road||t.road||null}:{ck:t.ck||{},libst:t.libst||{},mylib:t.mylib||[],libed:t.libed||{},road:t.road||null};b.hold({...o,xat:n?Date.now():t.at,xm:1}),n&&A("prefs",{id:"lib",...o,at:b.data().xat})}else if(a&&(!t||s>(+t.at||0))){let n=s||Date.now();b.hold({xat:n,xm:1}),A("prefs",{id:"lib",ck:e.ck||{},libst:e.libst||{},mylib:e.mylib||[],libed:e.libed||{},road:e.road||null,at:n})}}addEventListener("bc-lib",De);addEventListener("bc-prof",Ve);var qa=(e,t="",a="")=>`<header class="ph"><div><h1>${e}</h1>${t?`<p>${t}</p>`:""}</div>${a}</header>`;function Fa(){return""}function ua(e,t,a,s){let n=z("tday",e)||{id:e,t:{}},r=0,o=Date.now();for(let c of a){let i=je(t,c);he(n,i)!==s&&(n=rt(n,i,s,o),r++)}return r&&A("tday",{...n,id:e}),r}function ma(e,t,a,s){let n=se(),r=Ie(n,t)||n.exAll.find(d=>d.id===t),o=lt(n,e).find(d=>d.e===t),c=o?o.r:r?.r||10,i=z("gday",e)||{id:e,p:[],any:0,t:{}},l=0,p=Date.now();for(let d of a){let f=Ne(d,t);he(i,f)!==s&&(i=rt(i,f,s,p,s?[c,...H(r)?[qe(r)]:[]]:[]),l++)}return l&&A("gday",{...i,id:e}),l}var et=(e,t,a,s,n)=>t==="t"?ua(e,a,s,n):ma(e,a,s,n),za=(e,t,a=!0)=>{let s=t?Math.min(1,e/t):0;return`<span class="cel${t&&e>=t?" full":""}" style="--p:${s}" aria-hidden="true">${a?`<b>${e||""}</b>`:""}</span>`};function F(e,t){document.querySelector(".toast")?.remove();let a=document.createElement("div");a.className="toast",a.setAttribute("role","status"),a.innerHTML=`<span>${h(e)}</span>${t?`<button type="button" class="tact">${h(t.label)}</button>`:""}`,t&&(a.querySelector("button").onclick=()=>(a.remove(),t.fn())),(document.querySelector("dialog[open]")||document.body).appendChild(a),setTimeout(()=>a.remove(),t?6e3:2800)}function Pa(e,t,a,s,n,r){let q=K(se(),e),o=q.items.find(l=>l.k===t&&l.id===a),ids=s&&s.length?s:q.targetIds,c=ids.filter(l=>o&&(l==="_self"?!!o._sd||o.has.has("_self"):o.has.has(l))!==n),i=et(e,t,a,ids,n);return (i>0)&&F(r||(n?xCheer(o,e):`Undid ${o.title}`),{label:"Undo",fn:()=>(et(e,t,a,c.length?c:ids,!n),$t(8))}),i}function _a({groups:e=[],people:pp=null,has:t,at:a,one:s,grp:n,core:r,sub:o=null}){let c=pp||e.flatMap(m=>m.mem),i=c.length;if(!i)return'<p class="note">No motivators added yet. You can add them one by one in Progress.</p>';let l=c.filter(m=>t(m.id)).length,p=2*Math.PI*46,d=m=>(-90+m*360/i)*Math.PI/180,f=m=>[50+41*Math.cos(d(m)),50+41*Math.sin(d(m))],x=0,k=e.map(m=>{let w=x;if(x+=m.mem.length,m.mem.length<2)return"";let[C,D]=f(w),[B,G]=f(x-1);return`<path d="M${C.toFixed(2)} ${D.toFixed(2)}A41 41 0 ${(m.mem.length-1)*360/i>180?1:0} 1 ${B.toFixed(2)} ${G.toFixed(2)}" class="ogarc${m.mem.every(ue=>t(ue.id))?" on":""}"/>`}).join(""),E=c.map((m,w)=>{let[C,D]=f(w),B=t(m.id),G=o?o(m):"";return`<button class="onode${B?" on":""}" style="left:${C.toFixed(2)}%;top:${D.toFixed(2)}%" ${s(m)} aria-pressed="${B}" aria-label="${h(m.name)}${B?", done":""}"><span>${B?ee("check"):h((m.name||"?").trim()[0].toUpperCase())}</span><b>${h(m.name)}</b>${G}</button>`}).join("");return`<div class="ostage${i>16?" many":""}"><svg class="orings" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="41" class="oring"/><circle cx="50" cy="50" r="28" class="oring2"/>${k}</svg>${E}
     <button class="ocore${l===i?" ok":""}" ${r.attr} aria-label="${h(r.aria||r.act)}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" class="oc0"/><circle cx="50" cy="50" r="46" class="oc1" stroke-dasharray="${p.toFixed(1)}" stroke-dashoffset="${(p*(1-l/i)).toFixed(1)}"/></svg>
       <span><small>${h(r.top)}</small><b>${h(r.title)}</b><em>${l}<i>/${i}</i></em><u>${h(r.act)}</u></span></button></div>
@@ -739,7 +746,7 @@ async function Wa(){try{localStorage.setItem("bc_push","0")}catch{}let e=await n
     <p class="note">Change this any time in Settings \u2192 Ads &amp; privacy. <a class="lnk" href="privacy.html">Privacy policy</a></p>`,a=>{let s=a.target.closest("[data-ad]");if(s){if(s.dataset.ad==="prem")return St();ta(s.dataset.ad),t.close(),F("Saved. Thank you for supporting Boringo."),e&&e()}})}function St(){
   let cur=xGetTier(),signed=ze(),busy=!1,msg="",msgOk=!1,cad="annual";
   let draw=()=>{
-    let pill=(t)=>cur===t?'<span class="plan-cur">Current</span>':t==="pro"?'<span class="plan-rec">Recommended</span>':"";
+    let pill=(t)=>cur===t?'<span class="plan-cur">Current</span>':t==="pro"?'<span class="plan-rec">Most popular</span>':t==="premium"?'<span class="plan-rec">Best value</span>':"";
     let cta=(t,lbl)=>cur===t?'<button type="button" class="btn sm o wide" disabled>Active plan</button>':`<button type="button" class="btn sm${t==="pro"?"":" o"} wide" data-plan-go="${t}"${busy?" disabled":""}>${busy?"Opening\u2026":lbl}</button>`;
     let html=`<div class="plan-sheet">
       <div class="plan-top">
@@ -756,13 +763,13 @@ async function Wa(){try{localStorage.setItem("bc_push","0")}catch{}let e=await n
           <small class="plan-sub">Build the habit of showing up</small>
           <p class="plan-note">Core commitment loop + light ads</p>
           <ul>
-            <li>${ee("check")}<span>1 active target &amp; countdown</span></li>
-            <li>${ee("check")}<span>Motivators &amp; 1-action = 1-tick</span></li>
-            <li>${ee("check")}<span>Missed-task recovery &amp; upcoming view</span></li>
+            <li>${ee("check")}<span>1 active target &amp; up to 3 motivators</span></li>
+            <li>${ee("check")}<span>Full 1-tap ticking &amp; missed recovery</span></li>
+            <li>${ee("check")}<span>Current-month consistency calendar</span></li>
             <li>${ee("check")}<span>Web Push + in-app reminders</span></li>
             <li>${ee("check")}<span>Offline local BOBO + 10 msgs/day</span></li>
-            <li>${ee("check")}<span>Ring share card</span></li>
-            <li>${ee("check")}<span>Free library ebooks included · Paid books at normal price</span></li>
+            <li>${ee("check")}<span>Ring share card (1 style)</span></li>
+            <li>${ee("check")}<span>Free library ebooks · Paid books at normal price</span></li>
           </ul>
           ${cur==="free"?'<button type="button" class="btn sm o wide" disabled>Your current plan</button>':""}
         </article>
@@ -772,12 +779,12 @@ async function Wa(){try{localStorage.setItem("bc_push","0")}catch{}let e=await n
           <p class="plan-note">${cad==="annual"?"Best value · annual discount at launch":"Flexible monthly billing at launch"}</p>
           <ul>
             <li>${ee("check")}<span><b>Zero ads everywhere</b></span></li>
-            <li>${ee("check")}<span>Up to 5 parallel active targets</span></li>
-            <li>${ee("check")}<span><b>Drift &amp; Pace Radar</b> insights</span></li>
-            <li>${ee("check")}<span>Deep weekly reflection &amp; recovery trends</span></li>
-            <li>${ee("check")}<span>All 3 share styles (Ring, Glass, Editorial)</span></li>
+            <li>${ee("check")}<span>Up to 5 targets &amp; <b>unlimited motivators</b></span></li>
+            <li>${ee("check")}<span><b>All 3 share styles</b> (Ring, Glass, Editorial)</span></li>
+            <li>${ee("check")}<span><b>Full Drift &amp; Pace Radar</b> (strongest &amp; riskiest days)</span></li>
+            <li>${ee("check")}<span><b>Past-months archive, 6-month trend &amp; CSV export</b></span></li>
             <li>${ee("check")}<span>Expanded BOBO planning (40 msgs/day)</span></li>
-            <li>${ee("check")}<span>50% off all paid Library ebooks (+ all free books)</span></li>
+            <li>${ee("check")}<span><b>50% off all paid Library ebooks</b> (+ all free books)</span></li>
           </ul>
           ${cta("pro","Notify me / Join Pro")}
         </article>
@@ -787,12 +794,12 @@ async function Wa(){try{localStorage.setItem("bc_push","0")}catch{}let e=await n
           <p class="plan-note">${cad==="annual"?"Best value · annual discount at launch":"Flexible monthly billing at launch"}</p>
           <ul>
             <li>${ee("check")}<span><b>Everything in Pro</b></span></li>
-            <li>${ee("check")}<span>Unlimited active targets</span></li>
+            <li>${ee("check")}<span><b>Unlimited active targets</b></span></li>
             <li>${ee("check")}<span><b>Deep AI coaching</b> (120 msgs/day)</span></li>
             <li>${ee("check")}<span>Snap &amp; Plan photo breakdowns</span></li>
             <li>${ee("check")}<span>Voice notes &amp; web research</span></li>
             <li>${ee("check")}<span>Priority milestone dossier &amp; early features</span></li>
-            <li>${ee("check")}<span>All paid Library ebooks included free</span></li>
+            <li>${ee("check")}<span><b>All paid Library ebooks included free</b></span></li>
           </ul>
           ${cta("premium","Notify me / Join Premium")}
         </article>

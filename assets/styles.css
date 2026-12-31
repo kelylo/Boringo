@@ -1665,6 +1665,27 @@ dialog.onb.ob2 { background: radial-gradient(64vmax 44vmax at 50% 16%, rgba(214,
 .bbme > div { background: #D6FF00 !important; color: #0A0B0A !important; }
 .bbpill[aria-pressed='true'] { background: rgba(214,255,0,.22) !important; border-color: rgba(116,158,0,.44) !important; color: var(--ink) !important; }
 
+/* V2.10 Acid Lime contrast overrides for BOBO composer */
+.bbg { background: #D6FF00 !important; color: #0A0B0A !important; }
+.bbg .ic { stroke: #0A0B0A !important; fill: currentColor; }
+.bbg:disabled { opacity: 0.42; }
+.bbme > div { background: #D6FF00 !important; color: #0A0B0A !important; }
+.bbpill[aria-pressed='true'] { background: rgba(214,255,0,.22) !important; border-color: rgba(116,158,0,.44) !important; color: var(--ink) !important; }
+
+/* V2.10 Acid Lime contrast overrides for BOBO composer */
+.bbg { background: #D6FF00 !important; color: #0A0B0A !important; }
+.bbg .ic { stroke: #0A0B0A !important; fill: currentColor; }
+.bbg:disabled { opacity: 0.42; }
+.bbme > div { background: #D6FF00 !important; color: #0A0B0A !important; }
+.bbpill[aria-pressed='true'] { background: rgba(214,255,0,.22) !important; border-color: rgba(116,158,0,.44) !important; color: var(--ink) !important; }
+
+/* V2.10 Acid Lime contrast overrides for BOBO composer */
+.bbg { background: #D6FF00 !important; color: #0A0B0A !important; }
+.bbg .ic { stroke: #0A0B0A !important; fill: currentColor; }
+.bbg:disabled { opacity: 0.42; }
+.bbme > div { background: #D6FF00 !important; color: #0A0B0A !important; }
+.bbpill[aria-pressed='true'] { background: rgba(214,255,0,.22) !important; border-color: rgba(116,158,0,.44) !important; color: var(--ink) !important; }
+
 /*BORINGO:V3:START*/
 /* Boringo v3.0 — Commitment Spine, Unified Plan, Progress, 4-Group Settings, Tiers & Free AdSense Card */
 .t3-grid,.p3-grid,.pr3-grid{display:grid;gap:16px;grid-template-columns:1fr}
@@ -1891,7 +1912,7 @@ dialog.onb.ob2 { background: radial-gradient(64vmax 44vmax at 50% 16%, rgba(214,
 .pr3-radar{padding:16px 18px}
 .pr3-rgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
 .pr3-rgrid div{padding:10px 8px;border-radius:14px;background:var(--sf2);border:1px solid var(--ln);text-align:center}
-.pr3-rgrid b{display:block;font:800 1.2rem/1.15 var(--f);color:var(--ink)}
+.pr3-rgrid b{display:block;font:800 1.02rem/1.2 var(--f);color:var(--ink)}
 .pr3-rgrid small{display:block;font-size:.7rem;font-weight:700;color:var(--mu);margin-top:3px}
 
 /* Onboarding Mandatory Commitment Pledge */
@@ -1916,18 +1937,28 @@ dialog.onb.ob2 { background: radial-gradient(64vmax 44vmax at 50% 16%, rgba(214,
 .inapp-body b{font-size:.9rem;font-weight:800;line-height:1.2}
 .inapp-body small{font-size:.78rem;color:var(--mu);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 
-/* Scrollbar-Free Share Sheet & 3-Card Horizontal Snap Carousel */
-dialog.sheet.sh-dialog,dialog.sheet.sh-dialog .shb{scrollbar-width:none;-ms-overflow-style:none}
+/* Non-Scrollable Share Sheet (Ring free; Glass & Editorial Pro/Premium) */
+dialog.sheet.sh-dialog,dialog.sheet.sh-dialog .shb{overflow:hidden!important;scrollbar-width:none;-ms-overflow-style:none}
+dialog.sheet.sh-dialog{max-height:94dvh}
+dialog.sheet.sh-dialog .shb{padding:10px 14px 14px!important}
 dialog.sheet.sh-dialog::-webkit-scrollbar,dialog.sheet.sh-dialog .shb::-webkit-scrollbar{display:none;width:0;height:0}
-.sh-carousel-wrap{display:flex;flex-direction:column;gap:8px;width:100%}
-.sh-track{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;gap:12px;padding:2px 6% 4px;scrollbar-width:none;-ms-overflow-style:none;outline:none}
-.sh-track::-webkit-scrollbar{display:none;width:0;height:0}
-.sh-slide{flex:0 0 88%;scroll-snap-align:center;display:grid;place-items:center;border-radius:18px;overflow:hidden}
-.sh-slide .sh-cv{display:block;width:100%;max-height:54dvh;height:auto;object-fit:contain;border-radius:16px;box-shadow:var(--sh2)}
-.sh-slide[data-fmt="ig_story"] .sh-cv{max-height:56dvh;width:auto;max-width:100%}
-.sh-dots{display:flex;justify-content:center;gap:6px;padding:2px 0}
-.sh-dots i{width:6px;height:6px;border-radius:99px;background:var(--ln2);transition:width .2s var(--ease),background .2s}
-.sh-dots i.on{width:18px;background:var(--ac)}
+.sh-sheet.sh-noscroll{display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.sh-styles button.locked{display:inline-flex;align-items:center;justify-content:center;gap:4px;opacity:.88}
+.sh-lk-ic{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sh-stage{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:clamp(240px,45dvh,380px);padding:8px;box-sizing:border-box;border-radius:18px;overflow:hidden;background:radial-gradient(circle at 50% 42%,rgba(214,255,0,.09),#070807 74%);border:1px solid rgba(214,255,0,.22)}
+.sh-stage .sh-cv{display:block;width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;object-fit:contain;border-radius:14px;box-shadow:0 18px 36px -16px rgba(0,0,0,.85);transition:filter .2s var(--ease),opacity .2s var(--ease)}
+.sh-stage.is-locked .sh-cv{filter:blur(2.5px) brightness(.72);opacity:.88}
+.sh-lock-ov{position:absolute;inset:0;display:grid;place-items:center;padding:12px;pointer-events:none}
+.sh-lock-ov[hidden]{display:none!important}
+.sh-lock-pill{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:99px;background:rgba(10,11,10,.82);backdrop-filter:blur(10px);border:1px solid rgba(214,255,0,.55);color:#F4F6F0;font:700 .78rem/1 var(--f);box-shadow:0 10px 26px rgba(0,0,0,.55)}
+.sh-lock-pill .sh-lk-ic,.sh-lock-pill b{color:#D6FF00}
+.sh-cta-row[hidden]{display:none!important}
+@media(max-height:700px){.sh-stage{height:34dvh}}
+.pr3-lock-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.pr3-lock-btn{border:1px solid var(--onln);background:var(--on);color:var(--pri2);font:800 .68rem/1 var(--f);letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:99px;cursor:pointer}
+:root[data-t=dark] .pr3-lock-btn{color:var(--ac)}
+@media(prefers-color-scheme:dark){:root[data-t=auto] .pr3-lock-btn{color:var(--ac)}}
+.pr3-procard{padding:16px 18px}
 
 /* Responsive Free / Pro (Recommended) / Premium Pricing Sheet */
 dialog.sheet.wide-sheet{scrollbar-width:none;-ms-overflow-style:none}
