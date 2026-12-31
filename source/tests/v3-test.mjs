@@ -41,8 +41,8 @@ ok("5-tab nav renamed Plan -> Task with Library (Today, Task, Library, Progress,
   shell.includes('["index","Today","compass"],["plan","Task","target"],["library","Library","book"],["progress","Progress","chart"],["settings","Settings","gear"]') &&
   rd("assets/plan.js").includes("<h1>Task</h1>")
 );
-ok("Dual-layer frosted glass SVG icons present in shell.js & styled",
-  shell.includes("ic-glass") && shell.includes("linearGradient") && rd("assets/styles.css").includes("svg.ic-glass")
+ok("Minimal line icons with Boringo brand halo present in shell.js & styled",
+  shell.includes("ic-min") && shell.includes("ic-bg") && !shell.includes("ic-glass") && rd("assets/styles.css").includes("svg.ic-min")
 );
 ok("Zero Manage / Admin links exposed in user Library or Settings",
   !rd("assets/library.js").includes("/api/admin/") &&
