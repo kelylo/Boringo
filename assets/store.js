@@ -761,7 +761,7 @@ async function Wa(){try{localStorage.setItem("bc_push","0")}catch{}let e=await n
         <article class="plan-card${cur==="free"?" active":""}">
           <div class="plan-h"><b>Free</b>${pill("free")}</div>
           <small class="plan-sub">Build the habit of showing up</small>
-          <p class="plan-note">Core commitment loop + light ads</p>
+          <p class="plan-note"><b>$0</b> / forever · Core loop + light ads</p>
           <ul>
             <li>${ee("check")}<span>1 active target &amp; up to 3 motivators</span></li>
             <li>${ee("check")}<span>Full 1-tap ticking &amp; missed recovery</span></li>
@@ -776,7 +776,7 @@ async function Wa(){try{localStorage.setItem("bc_push","0")}catch{}let e=await n
         <article class="plan-card pro featured${cur==="pro"?" active":""}">
           <div class="plan-h"><b>Pro</b>${pill("pro")}</div>
           <small class="plan-sub">For serious, consistent follow-through</small>
-          <p class="plan-note">${cad==="annual"?"Best value · annual discount at launch":"Flexible monthly billing at launch"}</p>
+          <p class="plan-note">${cad==="annual"?"<b>$39 / yr</b> ($3.25/mo · save ~35%)":"<b>$4.99 / mo</b> · cancel anytime"}</p>
           <ul>
             <li>${ee("check")}<span><b>Zero ads everywhere</b></span></li>
             <li>${ee("check")}<span>Up to 5 targets &amp; <b>unlimited motivators</b></span></li>
@@ -791,7 +791,7 @@ async function Wa(){try{localStorage.setItem("bc_push","0")}catch{}let e=await n
         <article class="plan-card prem${cur==="premium"?" active":""}">
           <div class="plan-h"><b>Premium</b>${pill("premium")}</div>
           <small class="plan-sub">Full intelligence &amp; unlimited goals</small>
-          <p class="plan-note">${cad==="annual"?"Best value · annual discount at launch":"Flexible monthly billing at launch"}</p>
+          <p class="plan-note">${cad==="annual"?"<b>$79 / yr</b> ($6.58/mo · save ~34%)":"<b>$9.99 / mo</b> · cancel anytime"}</p>
           <ul>
             <li>${ee("check")}<span><b>Everything in Pro</b></span></li>
             <li>${ee("check")}<span><b>Unlimited active targets</b></span></li>
@@ -804,7 +804,7 @@ async function Wa(){try{localStorage.setItem("bc_push","0")}catch{}let e=await n
           ${cta("premium","Notify me / Join Premium")}
         </article>
       </div>
-      <p class="note plan-foot">${signed?"No charge today. Pricing and annual discounts will be confirmed transparently before checkout goes live.":"Sign in with Google or Email anytime to keep your plan across devices."}</p>
+      <p class="note plan-foot">Billed via Paddle.com · 14-day refund window. <a class="lnk" href="/pricing.html">Pricing</a> &middot; <a class="lnk" href="/terms.html">Terms</a> &middot; <a class="lnk" href="/privacy.html">Privacy</a> &middot; <a class="lnk" href="/refund.html">Refunds</a></p>
     </div>`;
     let dlg=oe("Boringo Plans",html,async ev=>{
       let cb=ev.target.closest("[data-cad]");

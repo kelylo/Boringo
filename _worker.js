@@ -4401,7 +4401,7 @@ function secure(r) {
   return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
 }
 var APP_ROUTES = /^\/(task|plan|library(?:\/[a-z0-9_-]{3,80})?|tasks|gym|progress|roadmap|settings|life|reps)(\.html)?\/?$/i;
-var PUB_META_ROUTES = /^\/(|index\.html|about\.html)$/i;
+var PUB_META_ROUTES = /^\/(|index\.html|about\.html|pricing\.html|privacy\.html|terms\.html|refund\.html)$/i;
 
 // ───────── Public Streak Cards, Social OG Previews & Referral Attribution ─────────
 var _shareReady = new WeakSet();
@@ -4720,7 +4720,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
       <a class="btn btn-p" id="cta-pri" href="/?ref=${safeSlug}&amp;entry=start">Start your journey</a>
       <a class="btn btn-s" id="cta-sec" href="/?ref=${safeSlug}&amp;entry=signin&amp;return=/s/${safeSlug}">Already have an account? Sign in</a>
     </div>
-    <p class="fine">Simple accountability, workouts &amp; calm progress. &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="/terms.html">Terms</a></p>
+    <p class="fine">Simple accountability &amp; calm progress. &middot; <a href="/pricing.html">Pricing</a> &middot; <a href="/privacy.html">Privacy</a> &middot; <a href="/terms.html">Terms</a> &middot; <a href="/refund.html">Refunds</a></p>
   </section>
 </main>
 <script>
@@ -4749,7 +4749,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   return secure(new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } }));
 }
 
-const APP_BUILD = "1.001-55DCC9";
+const APP_BUILD = "1.001-FC710C";
 function cachePolicy(pathname, res) {
   const h = new Headers(res.headers);
   const p = String(pathname || "/").toLowerCase();
@@ -4800,6 +4800,12 @@ var Bn = {
     }
     if (/^\/admin\.html$/i.test(a.pathname)) {
       return secure(new Response("Not found", { status: 404, headers: { "x-robots-tag": "noindex, nofollow" } }));
+    }
+    let cleanDocM = /^\/(pricing|refund|terms|privacy|about)\/?$/i.exec(a.pathname);
+    if (cleanDocM && (e.method === "GET" || e.method === "HEAD")) {
+      let docPath = `/${cleanDocM[1].toLowerCase()}.html`;
+      let docRes = cachePolicy(docPath, secure(await t.ASSETS.fetch(new Request(new URL(docPath, a), e))));
+      return docRes;
     }
     let r = await t.ASSETS.fetch(e), isAppRoute = APP_ROUTES.test(a.pathname), isOffline = /^\/offline(\.html)?$/i.test(a.pathname);
     if (r.status === 404 && (e.method === "GET" || e.method === "HEAD")) {

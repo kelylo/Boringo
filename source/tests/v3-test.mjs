@@ -274,4 +274,12 @@ ok("Admin overview & audit log record real D1 metrics", ov.ok && ov.library.publ
 // Cron check
 ok("/api/cron rejects bad secret (403) & runs with valid key (200)", (await fetch(base + "/api/cron", { method: "POST", headers: { "x-cron-key": "bad" } })).status === 403 && (await fetch(base + "/api/cron", { method: "POST", headers: { "x-cron-key": "ck" } })).status === 200);
 
+console.log("\n=== 5. Paddle Website Verification Pages (Pricing, Terms, Privacy, Refund) ===");
+for (const u of ["/pricing.html", "/pricing", "/refund.html", "/refund", "/terms.html", "/terms", "/privacy.html", "/privacy"]) {
+  const res = await fetch(base + u);
+  const body = await res.text();
+  ok(`${u} returns 200 with Paddle & support email`, res.status === 200 && /paddle/i.test(body) && body.includes("niyonsabakevin15@gmail.com"), `${res.status}`);
+  ok(`${u} has zero placeholder text`, !/fictional business name|\[Insert actual/i.test(body));
+}
+
 console.log(`\nALL ${pass} V1.001 CHECKS PASSED!`);

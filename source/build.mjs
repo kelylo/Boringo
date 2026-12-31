@@ -42,7 +42,7 @@ for (const f of fs.readdirSync(as).sort()) {
 const now = h.digest("hex").slice(0, 6).toUpperCase();
 const BUILD_ID = `${VERSION}-${now}`;
 
-for (const f of ["index.html", "about.html", "privacy.html", "terms.html", "offline.html"]) {
+for (const f of ["index.html", "about.html", "pricing.html", "privacy.html", "terms.html", "refund.html", "offline.html"]) {
   const p = path.join(up, f);
   if (!fs.existsSync(p)) continue;
   let txt = rd(p).replace(/\/assets\/styles\.css(\?v=[0-9A-F]+)?/g, `/assets/styles.css?v=${now}`);

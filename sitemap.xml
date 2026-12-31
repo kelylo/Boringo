@@ -1,32 +1,44 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://boringo.pages.dev/</loc>
-    <lastmod>2026-12-29</lastmod>
+    <loc>https://boringo.kelylo.workers.dev/</loc>
+    <lastmod>2026-12-31</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://boringo.pages.dev/about.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <loc>https://boringo.kelylo.workers.dev/about.html</loc>
+    <lastmod>2026-12-31</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://boringo.pages.dev/brand.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <loc>https://boringo.kelylo.workers.dev/pricing.html</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://boringo.kelylo.workers.dev/brand.html</loc>
+    <lastmod>2026-12-31</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://boringo.pages.dev/privacy.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <loc>https://boringo.kelylo.workers.dev/privacy.html</loc>
+    <lastmod>2026-12-31</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://boringo.pages.dev/terms.html</loc>
-    <lastmod>2026-12-29</lastmod>
+    <loc>https://boringo.kelylo.workers.dev/terms.html</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://boringo.kelylo.workers.dev/refund.html</loc>
+    <lastmod>2026-12-31</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>

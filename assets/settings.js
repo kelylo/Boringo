@@ -225,9 +225,11 @@ export default function mountSettings(root) {
     return `<div class="about">${BC.face("happy", "lg")}<b>Boringo V1.001</b><small>Show up for what matters.</small></div>
     <div class="srows">
       <a class="srow" href="/about.html"><span><b>Founder Story &amp; About</b><small>Why Boringo exists</small></span><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></a>
+      <a class="srow" href="/pricing.html"><span><b>Pricing</b><small>Free, Pro, Premium &amp; ebooks</small></span><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></a>
       <a class="srow" href="/brand.html"><span><b>Visual Identity</b><small>Colors, typography &amp; mascot moods</small></span><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></a>
       <a class="srow" href="/privacy.html"><span><b>Privacy Policy</b><small>Data, ads &amp; account deletion</small></span><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></a>
-      <a class="srow" href="/terms.html"><span><b>Terms of Service</b><small>Rules &amp; ownership</small></span><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></a>
+      <a class="srow" href="/terms.html"><span><b>Terms of Service</b><small>Rules, billing &amp; ownership</small></span><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></a>
+      <a class="srow" href="/refund.html"><span><b>Refund Policy</b><small>14-day refunds &amp; cancellation</small></span><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></a>
       <button type="button" class="srow" data-a="replay"><span><b>Replay welcome</b><small>Walk through onboarding again (keeps your data)</small></span></button>
     </div>`;
   }

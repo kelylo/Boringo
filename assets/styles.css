@@ -1693,6 +1693,20 @@ dialog.onb.ob2 { background: radial-gradient(64vmax 44vmax at 50% 16%, rgba(214,
 .bbme > div { background: #D6FF00 !important; color: #0A0B0A !important; }
 .bbpill[aria-pressed='true'] { background: rgba(214,255,0,.22) !important; border-color: rgba(116,158,0,.44) !important; color: var(--ink) !important; }
 
+/* V2.10 Acid Lime contrast overrides for BOBO composer */
+.bbg { background: #D6FF00 !important; color: #0A0B0A !important; }
+.bbg .ic { stroke: #0A0B0A !important; fill: currentColor; }
+.bbg:disabled { opacity: 0.42; }
+.bbme > div { background: #D6FF00 !important; color: #0A0B0A !important; }
+.bbpill[aria-pressed='true'] { background: rgba(214,255,0,.22) !important; border-color: rgba(116,158,0,.44) !important; color: var(--ink) !important; }
+
+/* V2.10 Acid Lime contrast overrides for BOBO composer */
+.bbg { background: #D6FF00 !important; color: #0A0B0A !important; }
+.bbg .ic { stroke: #0A0B0A !important; fill: currentColor; }
+.bbg:disabled { opacity: 0.42; }
+.bbme > div { background: #D6FF00 !important; color: #0A0B0A !important; }
+.bbpill[aria-pressed='true'] { background: rgba(214,255,0,.22) !important; border-color: rgba(116,158,0,.44) !important; color: var(--ink) !important; }
+
 /*BORINGO:V3:START*/
 /* Boringo v3.0 — Commitment Spine, Unified Plan, Progress, 4-Group Settings, Tiers & Free AdSense Card */
 .t3-grid,.p3-grid,.pr3-grid{display:grid;gap:16px;grid-template-columns:1fr}
