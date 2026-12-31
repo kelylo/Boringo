@@ -246,6 +246,10 @@ Until these keys are added, Boringo honestly shows *"not configured yet — no c
 
 ## 4. Where to Enter Variables in Cloudflare Dashboard
 
+> **Why Workers needs `wrangler.jsonc`:** This repository now includes [wrangler.jsonc](../wrangler.jsonc) (`"main": "./_worker.js"`, `"binding": "ASSETS"`, `"keep_vars": true`) and [.assetsignore](../.assetsignore). Without `wrangler.jsonc`, Cloudflare Workers treats the repo as **static assets only** and disables **Runtime variables and secrets**, **Bindings**, and **Observability** in the dashboard.
+>
+> **Important for D1 (`DB`) and R2 (`BOOKS`):** Because `wrangler.jsonc` is the source of truth on Cloudflare Workers, after you add `DB` (D1) or `BOOKS` (R2) in the dashboard, copy the generated `d1_databases` / `r2_buckets` JSON snippet from Cloudflare into `wrangler.jsonc` (replace the commented example) so future Git deployments keep those bindings attached. Encrypted secrets are always preserved automatically, and `keep_vars: true` preserves plaintext dashboard variables.
+
 1. Open [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages**.
 2. Click your project (**`boringo`** or **`boringo-timer`**).
 3. Click **Settings → Variables and Secrets** (for text vars & secrets) or **Settings → Bindings** (for `DB` D1 and `BOOKS` R2).

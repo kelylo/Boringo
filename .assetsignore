@@ -1,0 +1,16 @@
+_worker.js
+wrangler.jsonc
+wrangler.toml
+wrangler.json
+.git
+.gitignore
+.assetsignore
+.dev.vars
+.env
+.env.*
+source
+docs
+timer-worker
+node_modules
+README.md
+CHANGELOG.md

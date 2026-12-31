@@ -1,0 +1,52 @@
+{
+  // Boringo V1.001 — Cloudflare Workers + Static Assets configuration
+  // Enables _worker.js backend, Bindings (DB, BOOKS), Runtime Variables & Secrets, and Observability.
+  "name": "boringo",
+  "main": "./_worker.js",
+  "compatibility_date": "2026-12-17",
+  // Preserve plaintext variables set in the Cloudflare Dashboard across Git deploys.
+  // (Encrypted secrets are always preserved automatically by Cloudflare.)
+  "keep_vars": true,
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "assets": {
+    "directory": "./",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/*",
+      "!/assets/*",
+      "!/fonts/*",
+      "!/icons/*",
+      "!/screenshots/*",
+      "!/js/*",
+      "!/favicon.ico",
+      "!/robots.txt",
+      "!/sitemap.xml",
+      "!/ads.txt",
+      "!/llms.txt",
+      "!/llms-full.txt",
+      "!/manifest.webmanifest",
+      "!/sw.js"
+    ]
+  }
+  // Optional: after creating your D1 database or R2 bucket in Cloudflare Dashboard,
+  // you can paste the generated snippet here so bindings stay version-controlled in Git:
+  //
+  // "d1_databases": [
+  //   {
+  //     "binding": "DB",
+  //     "database_name": "boringo-db",
+  //     "database_id": "<your-d1-database-id>"
+  //   }
+  // ],
+  // "r2_buckets": [
+  //   {
+  //     "binding": "BOOKS",
+  //     "bucket_name": "boringo-books"
+  //   }
+  // ]
+}

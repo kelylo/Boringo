@@ -67,6 +67,18 @@ ok("Missed/overdue cards remain calm neutral surface (red text only)",
 ok("README, CHANGELOG & docs/API_CONFIGURATION.md exist for V1.001",
   rd("README.md").includes("V1.001") && rd("CHANGELOG.md").includes("V1.001") && rd("docs/API_CONFIGURATION.md").includes("PAID_AI_ENABLED")
 );
+const wrCfg = rd("wrangler.jsonc");
+const aiFile = rd("assets/styles.css") && rd(".assetsignore");
+ok("wrangler.jsonc & .assetsignore configure full Worker + Static Assets (keep_vars, _headers preserved, sw.js skips config)",
+  wrCfg.includes('"main": "./_worker.js"') &&
+  wrCfg.includes('"binding": "ASSETS"') &&
+  wrCfg.includes('"keep_vars": true') &&
+  aiFile.includes("_worker.js") &&
+  aiFile.includes("wrangler.jsonc") &&
+  !aiFile.includes("_headers") &&
+  !rd("sw.js").includes("wrangler.jsonc") &&
+  !rd("sw.js").includes(".assetsignore")
+);
 const manifest = JSON.parse(rd("manifest.webmanifest"));
 ok("Manifest has 5 shortcuts with Task & Library", manifest.shortcuts.length === 5 && manifest.shortcuts.some((s) => s.name === "Task" && s.url.startsWith("/task")) && manifest.shortcuts.some((s) => s.name === "Library"));
 

@@ -64,7 +64,7 @@ if (/const APP_BUILD = "[^"]*";/.test(wkTxt)) {
 }
 
 // 5. Refresh sw.js offline shell manifest and version
-const SKIP = /^(_|\.well-known|\.git|\.gitignore|README\.md|CHANGELOG\.md|admin\.html|assets\/admin\.|source\/|docs\/|timer-worker\/|screenshots\/|icons\/(splash|maskable|apple|icon-512|og-image|body-)|ads\.txt|robots\.txt|sitemap\.xml|llms\.txt|llms-full\.txt|sw\.js|assets\/gym\.js)/;
+const SKIP = /^(_|\.well-known|\.git|\.gitignore|\.assetsignore|wrangler\.jsonc|wrangler\.toml|wrangler\.json|README\.md|CHANGELOG\.md|admin\.html|assets\/admin\.|source\/|docs\/|timer-worker\/|screenshots\/|icons\/(splash|maskable|apple|icon-512|og-image|body-)|ads\.txt|robots\.txt|sitemap\.xml|llms\.txt|llms-full\.txt|sw\.js|assets\/gym\.js)/;
 const walk = (d) =>
   fs.readdirSync(d, { withFileTypes: true }).flatMap((x) => {
     if (x.name === ".git" || x.name === "node_modules" || x.name === "source" || x.name === "docs" || x.name === "timer-worker") return [];
