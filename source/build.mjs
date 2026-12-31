@@ -10,7 +10,7 @@ import { fileURLToPath } from "url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const up = path.resolve(here, "..");
 const as = path.join(up, "assets");
-const VERSION = "1.002";
+const VERSION = "1.003";
 
 const rd = (f) => fs.readFileSync(f, "utf8");
 const wr = (f, s) => fs.writeFileSync(f, s);

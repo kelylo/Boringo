@@ -1616,6 +1616,20 @@ dialog.onb.ob2 { background: radial-gradient(64vmax 44vmax at 50% 16%, rgba(214,
 .bbme > div { background: #D6FF00 !important; color: #0A0B0A !important; }
 .bbpill[aria-pressed='true'] { background: rgba(214,255,0,.22) !important; border-color: rgba(116,158,0,.44) !important; color: var(--ink) !important; }
 
+/* V2.10 Acid Lime contrast overrides for BOBO composer */
+.bbg { background: #D6FF00 !important; color: #0A0B0A !important; }
+.bbg .ic { stroke: #0A0B0A !important; fill: currentColor; }
+.bbg:disabled { opacity: 0.42; }
+.bbme > div { background: #D6FF00 !important; color: #0A0B0A !important; }
+.bbpill[aria-pressed='true'] { background: rgba(214,255,0,.22) !important; border-color: rgba(116,158,0,.44) !important; color: var(--ink) !important; }
+
+/* V2.10 Acid Lime contrast overrides for BOBO composer */
+.bbg { background: #D6FF00 !important; color: #0A0B0A !important; }
+.bbg .ic { stroke: #0A0B0A !important; fill: currentColor; }
+.bbg:disabled { opacity: 0.42; }
+.bbme > div { background: #D6FF00 !important; color: #0A0B0A !important; }
+.bbpill[aria-pressed='true'] { background: rgba(214,255,0,.22) !important; border-color: rgba(116,158,0,.44) !important; color: var(--ink) !important; }
+
 /*BORINGO:V3:START*/
 /* Boringo v3.0 — Commitment Spine, Unified Plan, Progress, 4-Group Settings, Tiers & Free AdSense Card */
 .t3-grid,.p3-grid,.pr3-grid{display:grid;gap:16px;grid-template-columns:1fr}
@@ -1793,18 +1807,18 @@ dialog.onb.ob2 { background: radial-gradient(64vmax 44vmax at 50% 16%, rgba(214,
 .t3-ring{position:absolute;inset:-4px;border-radius:14px;border:2px solid var(--ac);pointer-events:none;animation:t3Ring .48s var(--ease) forwards}
 @media(prefers-reduced-motion:reduce){.t3-row.t3-burst .t3-chk,.t3-ring,.inapp-ntf{animation:none!important}}
 
-/* Red Missed & Overdue Recovery */
+/* Calm Missed & Overdue Recovery (Red text only — no threatening red card wash) */
 .t3-red-h{color:var(--bad)!important;display:inline-flex;align-items:center;gap:6px}
 .t3-missed-list{display:flex;flex-direction:column;gap:8px}
-.t3-missed{display:flex;flex-direction:column;gap:10px;padding:13px 14px;border-radius:18px;border:1px solid color-mix(in srgb,var(--bad) 42%,transparent)!important;background:linear-gradient(155deg,color-mix(in srgb,var(--badbg) 82%,var(--sf)),var(--sf))!important;box-shadow:var(--sh)}
+.t3-missed{display:flex;flex-direction:column;gap:10px;padding:13px 14px;border-radius:18px;border:1px solid var(--ln);background:var(--sf);box-shadow:var(--sh)}
 .t3-missed-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .t3-missed-top b{font-size:.96rem;font-weight:700;color:var(--ink);flex:1;min-width:140px}
 .t3-missed-top small{font-size:.76rem;font-weight:700;color:var(--bad)}
 .t3-missed-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .t3-missed-acts .lnk{margin-left:auto;color:var(--mu);font-size:.82rem}
 .t3-badge-miss,.t3-badge-over,.t3-badge-skip,.t3-badge-up{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:.66rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
-.t3-badge-miss{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 36%,transparent)}
-.t3-badge-over{background:var(--bad);color:#FFFFFF;border:1px solid var(--bad)}
+.t3-badge-miss{background:var(--sf2);color:var(--bad);border:1px solid var(--ln)}
+.t3-badge-over{background:var(--sf2);color:var(--bad);border:1px solid var(--ln);font-weight:800}
 .t3-badge-skip{background:var(--sf2);color:var(--mu);border:1px solid var(--ln2)}
 .t3-badge-up{background:var(--tint);color:var(--pri2);border:1px solid var(--onln)}
 :root[data-t=dark] .t3-badge-up{color:var(--ac)}
@@ -1830,11 +1844,11 @@ dialog.onb.ob2 { background: radial-gradient(64vmax 44vmax at 50% 16%, rgba(214,
 .p3-fchip em{font-style:normal;font-size:.68rem;font-weight:800;padding:1px 5px;border-radius:99px;background:rgba(10,11,10,.1);color:inherit}
 :root[data-t=dark] .p3-fchip em{background:rgba(244,246,240,.14)}
 @media(prefers-color-scheme:dark){:root[data-t=auto] .p3-fchip em{background:rgba(244,246,240,.14)}}
-.p3-fchip.miss:not(.on){border-color:color-mix(in srgb,var(--bad) 45%,transparent);color:var(--bad);background:var(--badbg)}
+.p3-fchip.miss:not(.on){color:var(--bad)}
 .p3-fchip.on{background:var(--ac);border-color:var(--ac);color:#0A0B0A}
 .p3-fchip.on em{background:rgba(10,11,10,.14);color:#0A0B0A}
 .p3-title-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-.p3-actrow.is-missed{border-color:color-mix(in srgb,var(--bad) 46%,transparent);background:color-mix(in srgb,var(--badbg) 68%,var(--sf2))}
+.p3-actrow.is-missed{border-color:var(--ln);background:var(--sf2)}
 .p3-actrow.is-skip{opacity:.7;border-style:dashed}
 .p3-actrow.is-skip b{text-decoration:line-through;color:var(--mu)}
 
@@ -1856,13 +1870,13 @@ dialog.onb.ob2 { background: radial-gradient(64vmax 44vmax at 50% 16%, rgba(214,
 
 /* Live Internal In-App Notification Banner */
 .inapp-ntf{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:260;width:min(calc(100vw - 24px),440px);display:flex;align-items:center;gap:12px;padding:11px 12px 11px 14px;border-radius:18px;background:var(--glass2);backdrop-filter:var(--blur);border:1px solid var(--onln);box-shadow:var(--sh2);color:var(--ink);animation:inappIn .24s var(--spring)}
-.inapp-ntf.k-miss{border-color:color-mix(in srgb,var(--bad) 52%,transparent)}
+.inapp-ntf.k-miss{border-color:var(--ln2)}
 .inapp-ntf.bye{opacity:0;transform:translateX(-50%) translateY(-14px);transition:opacity .22s var(--ease),transform .22s var(--ease)}
 @keyframes inappIn{from{opacity:0;transform:translateX(-50%) translateY(-16px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
 .inapp-ico{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--on);color:var(--pri2)}
 :root[data-t=dark] .inapp-ico{color:var(--ac)}
 @media(prefers-color-scheme:dark){:root[data-t=auto] .inapp-ico{color:var(--ac)}}
-.inapp-ntf.k-miss .inapp-ico{background:var(--badbg);color:var(--bad)}
+.inapp-ntf.k-miss .inapp-ico{background:var(--sf2);color:var(--bad)}
 .inapp-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;text-decoration:none;color:inherit}
 .inapp-body b{font-size:.9rem;font-weight:800;line-height:1.2}
 .inapp-body small{font-size:.78rem;color:var(--mu);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -1900,4 +1914,64 @@ dialog.sheet.wide-sheet .shb{scrollbar-width:none;-ms-overflow-style:none}
 .plan-note{margin:-4px 0 2px;font-size:.78rem;color:var(--mu);font-weight:600;line-height:1.35}
 .plan-foot{width:100%;margin:14px auto 0;text-align:center;font-size:.78rem}
 @media(max-width:600px){.plan-grid3{gap:10px}.plan-card{padding:14px}}
+
+/* Boringo v1.003 — Ebook Library & Admin Manager */
+.lib-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
+.lib-top h1{margin:0}
+.lib-top p{margin:4px 0 0;color:var(--mu);font-size:.9rem}
+.lib-controls{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+.lib-controls .lsr.big{margin:0!important;max-width:none!important}
+.lib-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lib-grid{display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:640px){.lib-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1080px){.lib-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.lib-card{display:flex;flex-direction:column;overflow:hidden;border-radius:20px;border:1px solid var(--ln);background:var(--sf);box-shadow:var(--sh);transition:transform .16s var(--ease),border-color .16s var(--ease)}
+.lib-card:hover{transform:translateY(-2px);border-color:var(--ln2)}
+.lib-cover{position:relative;aspect-ratio:16/10;background:var(--sf2);overflow:hidden;border-bottom:1px solid var(--ln)}
+.lib-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.lib-cover-gen{width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:16px;background:radial-gradient(circle at 85% 15%,color-mix(in srgb,var(--ac) 20%,transparent),transparent 62%),linear-gradient(150deg,var(--sf2),var(--sf));box-sizing:border-box}
+.lib-fmt{align-self:flex-start;font:800 .64rem/1 var(--f);letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;border-radius:99px;background:var(--sf-solid);border:1px solid var(--ln2);color:var(--ink2)}
+.lib-cover-gen b{font:700 1.15rem/1.18 var(--d);letter-spacing:-.02em;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lib-cover-gen small{font-size:.76rem;font-weight:700;color:var(--mu)}
+.lib-body{display:flex;flex-direction:column;gap:8px;padding:14px 15px 15px;flex:1}
+.lib-badges{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.lib-tier-tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:.66rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:var(--sf2);border:1px solid var(--ln);color:var(--ink2)}
+.lib-tier-tag.ok{background:var(--on);border-color:var(--onln);color:var(--pri2)}
+:root[data-t=dark] .lib-tier-tag.ok{color:var(--ac)}
+@media(prefers-color-scheme:dark){:root[data-t=auto] .lib-tier-tag.ok{color:var(--ac)}}
+.lib-cat{font-size:.68rem;font-weight:700;color:var(--mu);margin-left:auto}
+.lib-title{margin:0;font:700 1.05rem/1.25 var(--d);color:var(--ink)}
+.lib-author{margin:-4px 0 0;font-size:.8rem;font-weight:700;color:var(--ink2)}
+.lib-desc{margin:0;font-size:.83rem;color:var(--mu);line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.lib-foot{margin-top:auto;padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.lib-meta{font-size:.74rem;font-weight:700;color:var(--mu)}
+.lib-empty{text-align:center;padding:34px 20px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.lib-empty h2{margin:0;font:700 1.3rem/1.2 var(--d)}
+.lib-empty p{margin:0;max-width:36ch}
+
+/* Library Owner Admin Sheet */
+.lib-adm-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.lib-adm-head .lnk{flex:none;white-space:nowrap}
+.lib-adm-form{display:flex;flex-direction:column;gap:9px;padding:14px;border-radius:16px;border:1px solid var(--ln2);background:var(--sf2);margin-bottom:16px}
+.lib-adm-form h4{margin:0 0 2px;font-size:.9rem}
+.lib-src-tog{display:inline-flex;padding:3px;border-radius:99px;border:1px solid var(--ln2);background:var(--sf);gap:2px;align-self:flex-start}
+.lib-src-tog button{border:0;background:transparent;color:var(--mu);font:700 .75rem/1 var(--f);padding:6px 11px;border-radius:99px;cursor:pointer}
+.lib-src-tog button.on{background:var(--ac);color:#0A0B0A}
+.lib-tier-presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.lib-tier-checks{display:flex;flex-wrap:wrap;gap:10px;padding:8px 10px;border-radius:12px;background:var(--sf);border:1px solid var(--ln)}
+.lib-tier-checks label{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:700;color:var(--ink);cursor:pointer}
+.lib-tier-checks input{accent-color:#A8CF00;width:16px;height:16px}
+.lib-cov-prev{width:100%;max-width:180px;aspect-ratio:16/10;object-fit:cover;border-radius:10px;border:1px solid var(--ln2)}
+.lib-prog{height:6px;border-radius:99px;background:var(--track);overflow:hidden}
+.lib-prog i{display:block;height:100%;background:linear-gradient(90deg,var(--liq1),var(--liq2));transition:width .18s}
+.lib-adm-list{display:flex;flex-direction:column;gap:8px}
+.lib-adm-row{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;border:1px solid var(--ln);background:var(--sf)}
+.lib-adm-row-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.lib-adm-row-top b{display:block;font-size:.92rem;line-height:1.25}
+.lib-adm-row-top small{display:block;font-size:.74rem;color:var(--mu);margin-top:2px}
+.lib-adm-toggles{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.lib-adm-tp{border:1px solid var(--ln2);background:var(--sf2);color:var(--mu);font:700 .72rem/1 var(--f);padding:5px 10px;border-radius:99px;cursor:pointer}
+.lib-adm-tp.on{background:var(--ac);border-color:var(--ac);color:#0A0B0A}
+.lib-adm-acts{display:flex;gap:8px;margin-left:auto}
+@media(max-width:520px){.tab a{padding-inline:4px!important}.tab a .ic{width:20px;height:20px}}
 /*BORINGO:V3:END*/

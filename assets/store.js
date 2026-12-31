@@ -762,6 +762,7 @@ async function Wa(){try{localStorage.setItem("bc_push","0")}catch{}let e=await n
             <li>${ee("check")}<span>Web Push + in-app reminders</span></li>
             <li>${ee("check")}<span>Offline local BOBO + 10 msgs/day</span></li>
             <li>${ee("check")}<span>Ring share card</span></li>
+            <li>${ee("check")}<span>Selected Free library ebooks</span></li>
           </ul>
           ${cur==="free"?'<button type="button" class="btn sm o wide" disabled>Your current plan</button>':""}
         </article>
@@ -776,6 +777,7 @@ async function Wa(){try{localStorage.setItem("bc_push","0")}catch{}let e=await n
             <li>${ee("check")}<span>Deep weekly reflection &amp; recovery trends</span></li>
             <li>${ee("check")}<span>All 3 share styles (Ring, Glass, Editorial)</span></li>
             <li>${ee("check")}<span>Expanded BOBO planning (40 msgs/day)</span></li>
+            <li>${ee("check")}<span>Pro &amp; Free library ebooks</span></li>
           </ul>
           ${cta("pro","Notify me / Join Pro")}
         </article>
@@ -790,6 +792,7 @@ async function Wa(){try{localStorage.setItem("bc_push","0")}catch{}let e=await n
             <li>${ee("check")}<span>Snap &amp; Plan photo breakdowns</span></li>
             <li>${ee("check")}<span>Voice notes &amp; web research</span></li>
             <li>${ee("check")}<span>Priority milestone dossier &amp; early features</span></li>
+            <li>${ee("check")}<span>Full Premium ebook library</span></li>
           </ul>
           ${cta("premium","Notify me / Join Premium")}
         </article>

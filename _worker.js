@@ -1920,6 +1920,7 @@ async function Mt(e) {
   if (!Je.has(e.DB)) {
     try {
       if ((await e.DB.prepare("SELECT value FROM settings WHERE key = 'schema'").first())?.value === qe) {
+        await ensureLibraryTables(e);
         Je.add(e.DB);
         return;
       }
@@ -1939,8 +1940,115 @@ async function Mt(e) {
       e.DB.prepare("UPDATE ad_campaigns SET slot_id = '2524053416', format = 'autorelaxed', updated_at = ? WHERE id = 'adsense-default' AND slot_id = '8512434196'").bind(Date.now()),
       e.DB.prepare("INSERT INTO settings (key, value) VALUES ('schema', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(qe),
     ]);
+    await ensureLibraryTables(e);
     Je.add(e.DB);
   }
+}
+var LIB_READY = new WeakSet(),
+  LIB_TIERS = ["free", "pro", "premium"],
+  LIB_EXT_MIME = {
+    ".pdf": "application/pdf",
+    ".epub": "application/epub+zip",
+    ".mobi": "application/x-mobipocket-ebook",
+    ".txt": "text/plain; charset=utf-8",
+    ".md": "text/markdown; charset=utf-8",
+    ".zip": "application/zip",
+  };
+async function ensureLibraryTables(e) {
+  if (!e?.DB || LIB_READY.has(e.DB)) return;
+  await e.DB.batch([
+    e.DB.prepare(`CREATE TABLE IF NOT EXISTS library_books (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      author TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      category TEXT NOT NULL DEFAULT 'General',
+      allowed_tiers TEXT NOT NULL DEFAULT '["free","pro","premium"]',
+      file_name TEXT NOT NULL DEFAULT '',
+      mime_type TEXT NOT NULL DEFAULT 'application/pdf',
+      file_size INTEGER NOT NULL DEFAULT 0,
+      storage_kind TEXT NOT NULL DEFAULT 'd1',
+      storage_key TEXT NOT NULL DEFAULT '',
+      chunk_count INTEGER NOT NULL DEFAULT 0,
+      cover_data TEXT NOT NULL DEFAULT '',
+      downloads INTEGER NOT NULL DEFAULT 0,
+      published INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    )`),
+    e.DB.prepare(`CREATE TABLE IF NOT EXISTS library_chunks (
+      book_id TEXT NOT NULL,
+      idx INTEGER NOT NULL,
+      data TEXT NOT NULL,
+      PRIMARY KEY (book_id, idx)
+    )`),
+  ]);
+  LIB_READY.add(e.DB);
+}
+function parseAllowedTiers(raw, fallbackAll = !0) {
+  let arr = raw;
+  if (typeof raw === "string") {
+    try { arr = JSON.parse(raw); } catch { arr = fallbackAll ? LIB_TIERS : []; }
+  }
+  if (!Array.isArray(arr)) return fallbackAll ? [...LIB_TIERS] : [];
+  let seen = new Set();
+  for (let x of arr) {
+    let v = String(x || "").toLowerCase().trim();
+    if (LIB_TIERS.includes(v)) seen.add(v);
+  }
+  return LIB_TIERS.filter((t) => seen.has(t));
+}
+function safeFileName(name, fallback = "ebook.pdf") {
+  let s = String(name || "").replace(/[\\/:"*?<>|\r\n\t\0]+/g, "_").trim().slice(0, 120);
+  return s || fallback;
+}
+function libExtMime(fileName) {
+  let m = /\.[a-z0-9]+$/i.exec(String(fileName || "").trim());
+  let ext = m ? m[0].toLowerCase() : "";
+  return LIB_EXT_MIME[ext] || "";
+}
+function isAdminReq(e, t) {
+  let ak = e.headers.get("x-admin-key") || "";
+  return !!(t.ADMIN_SECRET && ak && De(ak, t.ADMIN_SECRET));
+}
+async function resolveCallerTier(t, e) {
+  try {
+    let ses = await vt(t, e);
+    if (!ses?.owner) return "free";
+    return (await getUserTier(t, ses.owner)).tier || "free";
+  } catch { return "free"; }
+}
+function b64ToBytes(b64) {
+  let bin = atob(String(b64 || "").replace(/\s+/g, ""));
+  let out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function formatLibBook(row, callerTier = "free", includeAdmin = !1) {
+  let allowedTiers = parseAllowedTiers(row.allowed_tiers, !1);
+  let out = {
+    id: row.id,
+    title: row.title,
+    author: row.author || "",
+    description: row.description || "",
+    category: row.category || "General",
+    allowedTiers,
+    fileName: row.file_name || "",
+    mimeType: row.mime_type || "application/pdf",
+    fileSize: Number(row.file_size || 0),
+    storageKind: row.storage_kind || "d1",
+    coverData: row.cover_data || "",
+    downloads: Number(row.downloads || 0),
+    createdAt: Number(row.created_at || 0),
+    updatedAt: Number(row.updated_at || 0),
+    canDownload: allowedTiers.includes(callerTier),
+  };
+  if (includeAdmin) {
+    out.published = !!row.published;
+    out.chunkCount = Number(row.chunk_count || 0);
+    if (row.storage_kind === "url") out.externalUrl = row.storage_key || "";
+  }
+  return out;
 }
 var Qt = 90,
   BAD_EXT = /\.(exe|msi|apk|bat|cmd|scr|vbs|ps1|sh|dmg|pkg|iso|jar|hta|com|pif|lnk|dll)$/i,
@@ -2135,7 +2243,7 @@ async function stripeSigOk(secret, bodyText, sigHeader) {
   return De(hex, parts.v1);
 }
 async function Ut(e, o = null) {
-  let out = { today: C(e), version: "1.002", googleClientId: e.GOOGLE_CLIENT_ID || "", billingConfigured: !!(e.STRIPE_SECRET_KEY && (e.STRIPE_PREMIUM_PRICE_ID || e.STRIPE_PRO_PRICE_ID)) };
+  let out = { today: C(e), version: "1.003", googleClientId: e.GOOGLE_CLIENT_ID || "", billingConfigured: !!(e.STRIPE_SECRET_KEY && (e.STRIPE_PREMIUM_PRICE_ID || e.STRIPE_PRO_PRICE_ID)) };
   if (o) {
     let u = await e.DB.prepare("SELECT owner, name, role, connection_status, ad_eligibility, recovery_code_hash, timezone, google_sub, email, email_verified, password_hash, auth_provider, avatar_url FROM users WHERE owner = ?").bind(String(o)).first();
     let tr = await getUserTier(e, o);
@@ -2176,7 +2284,7 @@ async function Ut(e, o = null) {
   return out;
 }
 async function an(e) {
-  let t = { database: "ok", version: "1.002" };
+  let t = { database: "ok", version: "1.003" };
   t.google = e.GOOGLE_CLIENT_ID ? "configured" : "Optional: add GOOGLE_CLIENT_ID (Text) in Variables and Secrets to enable Google Sign-In.";
   t.billing = e.STRIPE_SECRET_KEY && (e.STRIPE_PREMIUM_PRICE_ID || e.STRIPE_PRO_PRICE_ID) ? "configured" : "pending_stripe_keys";
   t.paidAi = !!(e.PAID_GEMINI_API_KEY || e.PAID_GROK_API_KEY || e.GEMINI_API_KEY || e.GROK_API_KEY || e.XAI_API_KEY);
@@ -2364,7 +2472,7 @@ var DEFAULT_CRON_KEY = "brg-cron-2026-9f4e7c1a8b3d5e2f";
 async function sn(e, t, n, a) {
   let s = n.pathname.replace(/\/{2,}/g, "/").replace(/(.)\/$/, "$1"),
     r = e.method;
-  if ((r === "POST" || r === "PUT" || r === "DELETE") && !["/api/telegram/webhook", "/api/cron", "/api/ads/admin", "/api/push/rotate"].includes(s)) {
+  if ((r === "POST" || r === "PUT" || r === "DELETE") && !["/api/telegram/webhook", "/api/cron", "/api/ads/admin", "/api/push/rotate"].includes(s) && !(s.startsWith("/api/admin/library") && e.headers.get("x-admin-key"))) {
     let orig = e.headers.get("origin");
     if (orig) {
       let okOrig = orig === n.origin || orig === "https://boringo.pages.dev" || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(orig);
@@ -2401,6 +2509,152 @@ async function sn(e, t, n, a) {
     let until = nextTier === "free" ? 0 : days > 0 ? Date.now() + days * 864e5 : 0;
     let res = await setUserTier(t, targetOwner, nextTier, until, String(b.billingId || "admin"));
     return S({ ok: !0, owner: targetOwner, ...res });
+  }
+  if (s === "/api/library" && r === "GET") {
+    await ensureLibraryTables(t);
+    let tier = await resolveCallerTier(t, e);
+    let rows = (await t.DB.prepare("SELECT id, title, author, description, category, allowed_tiers, file_name, mime_type, file_size, storage_kind, cover_data, downloads, created_at, updated_at FROM library_books WHERE published = 1 ORDER BY created_at DESC").all()).results || [];
+    return S({ ok: !0, tier, books: rows.map((row) => formatLibBook(row, tier, !1)) });
+  }
+  let libDlM = /^\/api\/library\/([a-z0-9_-]{4,64})\/download$/i.exec(s);
+  if (libDlM && r === "GET") {
+    await ensureLibraryTables(t);
+    let id = libDlM[1];
+    let row = await t.DB.prepare("SELECT * FROM library_books WHERE id = ?").bind(id).first();
+    if (!row) return S({ error: "Book not found." }, 404);
+    let admin = isAdminReq(e, t);
+    if (!row.published && !admin) return S({ error: "Book not found." }, 404);
+    let tier = await resolveCallerTier(t, e);
+    let allowed = parseAllowedTiers(row.allowed_tiers, !1);
+    if (!admin && !allowed.includes(tier)) {
+      return S({ error: "Your current plan does not include this book.", code: "tier", tier, allowedTiers: allowed }, 403);
+    }
+    await t.DB.prepare("UPDATE library_books SET downloads = downloads + 1 WHERE id = ?").bind(id).run();
+    if (row.storage_kind === "url") {
+      let extUrl = String(row.storage_key || "").trim();
+      if (!/^https:\/\//i.test(extUrl)) return S({ error: "Invalid external book link." }, 400);
+      return S({ ok: !0, redirectUrl: extUrl, fileName: safeFileName(row.file_name || row.title) });
+    }
+    let dlHeaders = {
+      "content-type": row.mime_type || "application/pdf",
+      "content-disposition": `attachment; filename="${safeFileName(row.file_name || "ebook.pdf")}"`,
+      "x-content-type-options": "nosniff",
+      "cache-control": "private, no-store",
+    };
+    if (row.storage_kind === "r2" && t.BOOKS) {
+      let obj = await t.BOOKS.get(row.storage_key);
+      if (!obj) return S({ error: "Book file missing from storage." }, 404);
+      return new Response(obj.body, { status: 200, headers: dlHeaders });
+    }
+    let chunks = (await t.DB.prepare("SELECT data FROM library_chunks WHERE book_id = ? ORDER BY idx ASC").bind(id).all()).results || [];
+    if (!chunks.length) return S({ error: "Book file has not been uploaded yet." }, 404);
+    let parts = chunks.map((ch) => b64ToBytes(ch.data));
+    let totalLen = parts.reduce((acc, p) => acc + p.byteLength, 0);
+    let combined = new Uint8Array(totalLen), off = 0;
+    for (let p of parts) { combined.set(p, off); off += p.byteLength; }
+    dlHeaders["content-length"] = String(totalLen);
+    return new Response(combined, { status: 200, headers: dlHeaders });
+  }
+  if (s === "/api/admin/library" && r === "GET") {
+    if (!isAdminReq(e, t)) return S({ error: "forbidden" }, 403);
+    await ensureLibraryTables(t);
+    let rows = (await t.DB.prepare("SELECT * FROM library_books ORDER BY created_at DESC").all()).results || [];
+    return S({ ok: !0, storage: t.BOOKS ? "r2" : "d1", maxBytes: t.BOOKS ? 104857600 : 26214400, books: rows.map((row) => formatLibBook(row, "premium", !0)) });
+  }
+  if (s === "/api/admin/library/book" && r === "POST") {
+    if (!isAdminReq(e, t)) return S({ error: "forbidden" }, 403);
+    await ensureLibraryTables(t);
+    let b = await Ze(e), now = Date.now();
+    let existingId = String(b.id || "").trim();
+    let existing = existingId ? await t.DB.prepare("SELECT * FROM library_books WHERE id = ?").bind(existingId).first() : null;
+    if (existingId && !existing) return S({ error: "Book not found." }, 404);
+    let title = String(b.title !== undefined ? b.title : (existing?.title || "")).trim().slice(0, 120);
+    if (!title) return S({ error: "Book title is required." }, 400);
+    let author = String(b.author !== undefined ? b.author : (existing?.author || "")).trim().slice(0, 80);
+    let description = String(b.description !== undefined ? b.description : (existing?.description || "")).trim().slice(0, 400);
+    let category = String(b.category !== undefined ? b.category : (existing?.category || "General")).trim().slice(0, 40) || "General";
+    let allowedTiers = b.allowedTiers !== undefined ? parseAllowedTiers(b.allowedTiers, !1) : parseAllowedTiers(existing?.allowed_tiers ?? LIB_TIERS, !0);
+    let coverData = b.coverData !== undefined ? String(b.coverData || "") : (existing?.cover_data || "");
+    if (coverData && (!/^data:image\/(jpeg|png|webp);base64,/i.test(coverData) || coverData.length > 270000)) {
+      return S({ error: "Cover image must be a compact JPEG, PNG, or WebP (max ~200 KB)." }, 400);
+    }
+    let storageKind = String(b.storageKind || existing?.storage_kind || (t.BOOKS ? "r2" : "d1")).toLowerCase();
+    if (!["d1", "r2", "url"].includes(storageKind)) storageKind = t.BOOKS ? "r2" : "d1";
+    let fileName = safeFileName(b.fileName !== undefined ? b.fileName : (existing?.file_name || ""), storageKind === "url" ? (title + ".pdf") : "");
+    let mimeType = existing?.mime_type || "application/pdf";
+    let storageKey = existing?.storage_key || "";
+    if (storageKind === "url") {
+      let extUrl = String(b.externalUrl !== undefined ? b.externalUrl : (existing?.storage_kind === "url" ? existing.storage_key : "")).trim();
+      if (!/^https:\/\//i.test(extUrl) || !isSafeUrl(extUrl)) return S({ error: "External link must be a valid https:// URL." }, 400);
+      storageKey = extUrl;
+      mimeType = libExtMime(fileName) || "application/pdf";
+    } else if (b.fileName !== undefined || !existing) {
+      let detected = libExtMime(fileName);
+      if (!detected) return S({ error: "Unsupported file type. Upload .pdf, .epub, .mobi, .txt, .md, or .zip." }, 400);
+      mimeType = detected;
+    }
+    let fileSize = b.fileSize !== undefined ? Math.max(0, Number(b.fileSize || 0)) : Number(existing?.file_size || 0);
+    let chunkCount = b.chunkCount !== undefined ? Math.max(0, Math.floor(Number(b.chunkCount || 0))) : Number(existing?.chunk_count || 0);
+    let published = b.published !== undefined ? (b.published ? 1 : 0) : (existing ? (existing.published ? 1 : 0) : 1);
+    let id = existing ? existing.id : ("bk_" + Math.random().toString(36).slice(2, 10) + now.toString(36).slice(-4));
+    if (existing) {
+      if (b.resetChunks) {
+        await t.DB.prepare("DELETE FROM library_chunks WHERE book_id = ?").bind(id).run();
+        chunkCount = 0;
+      }
+      await t.DB.prepare("UPDATE library_books SET title = ?, author = ?, description = ?, category = ?, allowed_tiers = ?, file_name = ?, mime_type = ?, file_size = ?, storage_kind = ?, storage_key = ?, chunk_count = ?, cover_data = ?, published = ?, updated_at = ? WHERE id = ?")
+        .bind(title, author, description, category, JSON.stringify(allowedTiers), fileName, mimeType, fileSize, storageKind, storageKey, chunkCount, coverData, published, now, id).run();
+    } else {
+      await t.DB.prepare("INSERT INTO library_books (id, title, author, description, category, allowed_tiers, file_name, mime_type, file_size, storage_kind, storage_key, chunk_count, cover_data, downloads, published, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)")
+        .bind(id, title, author, description, category, JSON.stringify(allowedTiers), fileName, mimeType, fileSize, storageKind, storageKey, chunkCount, coverData, published, now, now).run();
+    }
+    let saved = await t.DB.prepare("SELECT * FROM library_books WHERE id = ?").bind(id).first();
+    return S({ ok: !0, book: formatLibBook(saved, "premium", !0) });
+  }
+  if (s === "/api/admin/library/chunk" && r === "POST") {
+    if (!isAdminReq(e, t)) return S({ error: "forbidden" }, 403);
+    await ensureLibraryTables(t);
+    let b = await Ze(e), bookId = String(b.bookId || "").trim(), idx = Math.floor(Number(b.idx));
+    let data = String(b.data || "");
+    if (!bookId || !Number.isInteger(idx) || idx < 0 || !data || data.length > 700000) {
+      return S({ error: "Invalid chunk payload." }, 400);
+    }
+    let book = await t.DB.prepare("SELECT id FROM library_books WHERE id = ?").bind(bookId).first();
+    if (!book) return S({ error: "Book not found." }, 404);
+    await t.DB.prepare("INSERT INTO library_chunks (book_id, idx, data) VALUES (?, ?, ?) ON CONFLICT(book_id, idx) DO UPDATE SET data = excluded.data").bind(bookId, idx, data).run();
+    await t.DB.prepare("UPDATE library_books SET chunk_count = MAX(chunk_count, ?), storage_kind = 'd1', updated_at = ? WHERE id = ?").bind(idx + 1, Date.now(), bookId).run();
+    return S({ ok: !0, bookId, idx });
+  }
+  let libPutM = /^\/api\/admin\/library\/file\/([a-z0-9_-]{4,64})$/i.exec(s);
+  if (libPutM && r === "PUT") {
+    if (!isAdminReq(e, t)) return S({ error: "forbidden" }, 403);
+    if (!t.BOOKS) return S({ error: "R2 binding BOOKS not configured; use chunked D1 upload." }, 400);
+    await ensureLibraryTables(t);
+    let id = libPutM[1];
+    let book = await t.DB.prepare("SELECT * FROM library_books WHERE id = ?").bind(id).first();
+    if (!book) return S({ error: "Book not found." }, 404);
+    let buf = await e.arrayBuffer();
+    if (!buf.byteLength || buf.byteLength > 104857600) return S({ error: "File size must be between 1 byte and 100 MB." }, 400);
+    let key = `books/${id}/${safeFileName(book.file_name || "ebook.pdf")}`;
+    await t.BOOKS.put(key, buf, { httpMetadata: { contentType: book.mime_type || "application/pdf" } });
+    await t.DB.prepare("UPDATE library_books SET storage_kind = 'r2', storage_key = ?, file_size = ?, chunk_count = 0, updated_at = ? WHERE id = ?").bind(key, buf.byteLength, Date.now(), id).run();
+    return S({ ok: !0, storage: "r2", fileSize: buf.byteLength });
+  }
+  let libDelM = /^\/api\/admin\/library\/([a-z0-9_-]{4,64})$/i.exec(s);
+  if (libDelM && r === "DELETE") {
+    if (!isAdminReq(e, t)) return S({ error: "forbidden" }, 403);
+    await ensureLibraryTables(t);
+    let id = libDelM[1];
+    let book = await t.DB.prepare("SELECT * FROM library_books WHERE id = ?").bind(id).first();
+    if (!book) return S({ error: "Book not found." }, 404);
+    if (book.storage_kind === "r2" && book.storage_key && t.BOOKS) {
+      try { await t.BOOKS.delete(book.storage_key); } catch {}
+    }
+    await t.DB.batch([
+      t.DB.prepare("DELETE FROM library_chunks WHERE book_id = ?").bind(id),
+      t.DB.prepare("DELETE FROM library_books WHERE id = ?").bind(id),
+    ]);
+    return S({ ok: !0 });
   }
   if (s === "/api/billing/webhook" && r === "POST") {
     if (!t.STRIPE_WEBHOOK_SECRET) return S({ error: "Stripe webhook not configured." }, 503);
@@ -3788,7 +4042,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   return secure(new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } }));
 }
 
-const APP_BUILD = "1.002-FCBA7B";
+const APP_BUILD = "1.003-708BC4";
 function cachePolicy(pathname, res) {
   const h = new Headers(res.headers);
   const p = String(pathname || "/").toLowerCase();
