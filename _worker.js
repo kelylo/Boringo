@@ -2082,7 +2082,7 @@ async function ensureLibraryTables(e) {
       status TEXT NOT NULL DEFAULT 'pending',
       amount_cents INTEGER NOT NULL DEFAULT 0,
       currency TEXT NOT NULL DEFAULT 'USD',
-      provider TEXT NOT NULL DEFAULT 'stripe',
+      provider TEXT NOT NULL DEFAULT 'paddle',
       provider_ref TEXT NOT NULL DEFAULT '',
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL,
@@ -2434,19 +2434,31 @@ async function setUserTier(e, o, tier, until = 0, billingId = "") {
   await e.DB.prepare("UPDATE users SET tier = ?, tier_until = ?, billing_id = COALESCE(NULLIF(?, ''), billing_id), ad_eligibility = ? WHERE owner = ?").bind(t, Number(until || 0), String(billingId || ""), t === "free" ? "standard" : "ad_free", String(o)).run();
   return getUserTier(e, o);
 }
-async function stripeSigOk(secret, bodyText, sigHeader) {
+function paddleBase(env) {
+  let pe = String(env?.PADDLE_ENV || "").toLowerCase().trim();
+  if (pe === "sandbox" || String(env?.PADDLE_API_KEY || "").startsWith("pdl_sdbx_")) return "https://sandbox-api.paddle.com";
+  return "https://api.paddle.com";
+}
+async function paddleSigOk(secret, bodyText, sigHeader) {
   if (!secret || !sigHeader) return !1;
-  let parts = Object.fromEntries(sigHeader.split(",").map((x) => x.trim().split("=")));
-  if (!parts.t || !parts.v1) return !1;
-  let age = Math.abs(Math.floor(Date.now() / 1e3) - Number(parts.t));
+  let ts = "", h1s = [];
+  for (let seg of String(sigHeader).split(";")) {
+    let idx = seg.indexOf("=");
+    if (idx < 0) continue;
+    let k = seg.slice(0, idx).trim(), v = seg.slice(idx + 1).trim();
+    if (k === "ts") ts = v;
+    else if (k === "h1" && v) h1s.push(v);
+  }
+  if (!ts || !h1s.length) return !1;
+  let age = Math.abs(Math.floor(Date.now() / 1e3) - Number(ts));
   if (!Number.isFinite(age) || age > 300) return !1;
   let key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, !1, ["sign"]);
-  let mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(parts.t + "." + bodyText));
+  let mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${ts}:${bodyText}`));
   let hex = [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return De(hex, parts.v1);
+  return h1s.some((sig) => De(hex, sig));
 }
 async function Ut(e, o = null) {
-  let out = { today: C(e), version: "1.001", googleClientId: e.GOOGLE_CLIENT_ID || "", paidAiEnabled: !1, billingConfigured: !!(e.STRIPE_SECRET_KEY && (e.STRIPE_PREMIUM_PRICE_ID || e.STRIPE_PRO_PRICE_ID)), directCheckoutConfigured: !!e.STRIPE_SECRET_KEY };
+  let out = { today: C(e), version: "1.001", googleClientId: e.GOOGLE_CLIENT_ID || "", paidAiEnabled: !1, billingConfigured: !!(e.PADDLE_API_KEY && (e.PADDLE_PREMIUM_PRICE_ID || e.PADDLE_PRO_PRICE_ID)), directCheckoutConfigured: !!e.PADDLE_API_KEY };
   if (o) {
     let u = await e.DB.prepare("SELECT owner, name, role, connection_status, ad_eligibility, recovery_code_hash, timezone, google_sub, email, email_verified, password_hash, auth_provider, avatar_url FROM users WHERE owner = ?").bind(String(o)).first();
     let tr = await getUserTier(e, o);
@@ -2489,7 +2501,7 @@ async function Ut(e, o = null) {
 async function an(e) {
   let t = { database: "ok", version: "1.001" };
   t.google = e.GOOGLE_CLIENT_ID ? "configured" : "Optional: add GOOGLE_CLIENT_ID (Text) in Variables and Secrets to enable Google Sign-In.";
-  t.billing = e.STRIPE_SECRET_KEY && (e.STRIPE_PREMIUM_PRICE_ID || e.STRIPE_PRO_PRICE_ID) ? "configured" : "pending_stripe_keys";
+  t.billing = e.PADDLE_API_KEY && (e.PADDLE_PREMIUM_PRICE_ID || e.PADDLE_PRO_PRICE_ID) ? "configured" : "pending_paddle_keys";
   t.paidAi = !!(e.PAID_GEMINI_API_KEY || e.PAID_GROK_API_KEY || e.GEMINI_API_KEY || e.GROK_API_KEY || e.XAI_API_KEY);
   let provs = Object.entries(boKeys(e)).filter((x) => x[1]).map((x) => x[0]);
   t.bobo = provs.length ? "on (" + provs.join(", ") + ")" : "Add GROQ_API_KEY, GROK_API_KEY or GEMINI_API_KEY as secrets in Variables and Secrets, then upload again.";
@@ -2749,7 +2761,7 @@ async function sn(e, t, n, a) {
       paidAiEnabled: !1,
       users: { total: Number(uTot?.n || 0), active7d: Number(u7?.n || 0), active30d: Number(u30?.n || 0), subscribers: Number(uSub?.n || 0) },
       library: { published: Number(bPub?.n || 0), draft: Number(bDraft?.n || 0), archived: Number(bArch?.n || 0), downloads: Number(bDl?.n || 0), reviews: Number(revCnt?.n || 0) },
-      billing: { paidPurchases: Number(pPaid?.n || 0), paidRevenueCents: Number(pPaid?.sum || 0), pendingPurchases: Number(pPend?.n || 0), failedPurchases: Number(pFail?.n || 0), stripeConfigured: !!t.STRIPE_SECRET_KEY },
+      billing: { paidPurchases: Number(pPaid?.n || 0), paidRevenueCents: Number(pPaid?.sum || 0), pendingPurchases: Number(pPend?.n || 0), failedPurchases: Number(pFail?.n || 0), paddleConfigured: !!t.PADDLE_API_KEY },
       bobo: { ready: boReady(t), requests7d: Number(bo7?.n || 0), providers: bk },
       audit: (auditRows.results || []).map((a) => ({ id: a.id, actorEmail: a.actor_email, action: a.action, targetType: a.target_type, targetId: a.target_id, detail: a.detail, createdAt: Number(a.created_at || 0) })),
     });
@@ -2848,10 +2860,11 @@ async function sn(e, t, n, a) {
     let filtered = stFilter === "all" ? purs : purs.filter((p) => p.status === stFilter);
     return S({
       ok: !0,
-      stripeConfigured: !!t.STRIPE_SECRET_KEY,
-      webhookConfigured: !!t.STRIPE_WEBHOOK_SECRET,
-      proPriceConfigured: !!t.STRIPE_PRO_PRICE_ID,
-      premiumPriceConfigured: !!t.STRIPE_PREMIUM_PRICE_ID,
+      paddleConfigured: !!t.PADDLE_API_KEY,
+      paddleEnv: paddleBase(t).includes("sandbox") ? "sandbox" : "production",
+      webhookConfigured: !!t.PADDLE_WEBHOOK_SECRET,
+      proPriceConfigured: !!t.PADDLE_PRO_PRICE_ID,
+      premiumPriceConfigured: !!t.PADDLE_PREMIUM_PRICE_ID,
       subscriptions: subs.map((u) => ({ owner: u.owner, name: u.name || "", email: u.email || "", tier: u.tier, tierUntil: Number(u.tier_until || 0), billingId: u.billing_id || "", active: !u.tier_until || Number(u.tier_until) > Date.now() })),
       purchases: filtered.map((p) => ({ id: p.id, owner: p.owner, userName: p.user_name || "", userEmail: p.user_email || "", bookId: p.book_id, bookTitle: p.book_title || p.book_id, status: p.status, amountCents: Number(p.amount_cents || 0), currency: p.currency || "USD", provider: p.provider || "", providerRef: p.provider_ref || "", createdAt: Number(p.created_at || 0) })),
     });
@@ -2919,7 +2932,7 @@ async function sn(e, t, n, a) {
         geminiAi: !!boGeminiKey(t, !1),
         grokAi: !!boGrokKey(t, !1),
         paidAi: !1,
-        stripe: !!(t.STRIPE_SECRET_KEY && t.STRIPE_WEBHOOK_SECRET),
+        paddle: !!(t.PADDLE_API_KEY && t.PADDLE_WEBHOOK_SECRET),
         telegram: !!t.TELEGRAM_BOT_TOKEN,
       },
       admins: (adminRows.results || []).map((a) => ({ email: a.email, role: a.role, addedBy: a.added_by, createdAt: Number(a.created_at || 0), protected: a.email === INITIAL_ADMIN_EMAIL })),
@@ -3121,36 +3134,55 @@ async function sn(e, t, n, a) {
     if (acc.effectivePriceCents <= 0) {
       return S({ ok: !1, error: "This book is not configured for individual purchase." }, 400);
     }
-    if (!t.STRIPE_SECRET_KEY) {
+    if (!t.PADDLE_API_KEY) {
       let fmtEff = `$${(acc.effectivePriceCents / 100).toFixed(2)}`;
       let msg = acc.discountPct === 50
         ? `Direct book checkout (${fmtEff} with your 50% Pro discount) is not configured yet. No charge was made and no purchase was recorded.`
         : `Direct book checkout (${fmtEff}) is not configured yet. No charge was made and no purchase was recorded.`;
       return S({ ok: !1, configured: !1, tier: ctx.tier, priceCents: acc.priceCents, effectivePriceCents: acc.effectivePriceCents, discountPct: acc.discountPct, message: msg });
     }
-    let body = new URLSearchParams({
-      mode: "payment",
-      "line_items[0][price_data][currency]": String(row.currency || "usd").toLowerCase(),
-      "line_items[0][price_data][product_data][name]": row.title,
-      "line_items[0][price_data][unit_amount]": String(acc.effectivePriceCents),
-      "line_items[0][quantity]": "1",
-      client_reference_id: ses.owner,
-      "metadata[kind]": "book_purchase",
-      "metadata[owner]": ses.owner,
-      "metadata[book_id]": id,
-      "metadata[tier]": ctx.tier,
-      "metadata[list_price_cents]": String(acc.priceCents),
-      "metadata[discount_pct]": String(acc.discountPct),
-      success_url: `${n.origin}/library/${encodeURIComponent(id)}?purchased=1`,
-      cancel_url: `${n.origin}/library/${encodeURIComponent(id)}`,
+    let cur = String(row.currency || "USD").toUpperCase();
+    let payload = {
+      collection_mode: "automatic",
+      currency_code: cur,
+      items: [
+        {
+          quantity: 1,
+          price: {
+            description: String(row.title || "Boringo Ebook").slice(0, 120),
+            name: String(row.title || "Boringo Ebook").slice(0, 80),
+            billing_cycle: null,
+            tax_mode: "account_setting",
+            unit_price: { amount: String(acc.effectivePriceCents), currency_code: cur },
+            product: {
+              name: String(row.title || "Boringo Ebook").slice(0, 120),
+              tax_category: "ebooks",
+              description: String(row.description || "Boringo Digital Library ebook").slice(0, 240),
+            },
+          },
+        },
+      ],
+      custom_data: {
+        kind: "book_purchase",
+        owner: ses.owner,
+        book_id: id,
+        tier: ctx.tier,
+        list_price_cents: String(acc.priceCents),
+        discount_pct: String(acc.discountPct),
+      },
+    };
+    let pr = await fetch(paddleBase(t) + "/transactions", {
+      method: "POST",
+      headers: { authorization: "Bearer " + t.PADDLE_API_KEY, "content-type": "application/json" },
+      body: JSON.stringify(payload),
     });
-    let sr = await fetch("https://api.stripe.com/v1/checkout/sessions", { method: "POST", headers: { authorization: "Bearer " + t.STRIPE_SECRET_KEY, "content-type": "application/x-www-form-urlencoded" }, body: body.toString() });
-    let sj = await sr.json().catch(() => ({}));
-    if (!sr.ok || !sj.url) return S({ ok: !1, configured: !0, error: "Could not start checkout right now. Please try again." }, 502);
+    let pj = await pr.json().catch(() => ({}));
+    let txnId = pj?.data?.id || "", chkUrl = pj?.data?.checkout?.url || "";
+    if (!pr.ok || !chkUrl) return S({ ok: !1, configured: !0, error: "Could not start Paddle checkout right now. Please try again." }, 502);
     let now = Date.now();
-    await t.DB.prepare("INSERT INTO book_purchases (id, owner, book_id, status, amount_cents, currency, provider, provider_ref, created_at, updated_at) VALUES (?, ?, ?, 'pending', ?, ?, 'stripe', ?, ?, ?) ON CONFLICT(owner, book_id) DO UPDATE SET status = 'pending', amount_cents = excluded.amount_cents, provider_ref = excluded.provider_ref, updated_at = excluded.updated_at")
-      .bind("pur_" + ce().slice(0, 16), ses.owner, id, acc.effectivePriceCents, String(row.currency || "USD").toUpperCase(), sj.id || "", now, now).run();
-    return S({ ok: !0, configured: !0, url: sj.url, effectivePriceCents: acc.effectivePriceCents, discountPct: acc.discountPct });
+    await t.DB.prepare("INSERT INTO book_purchases (id, owner, book_id, status, amount_cents, currency, provider, provider_ref, created_at, updated_at) VALUES (?, ?, ?, 'pending', ?, ?, 'paddle', ?, ?, ?) ON CONFLICT(owner, book_id) DO UPDATE SET status = 'pending', amount_cents = excluded.amount_cents, provider = 'paddle', provider_ref = excluded.provider_ref, updated_at = excluded.updated_at")
+      .bind("pur_" + ce().slice(0, 16), ses.owner, id, acc.effectivePriceCents, cur, txnId, now, now).run();
+    return S({ ok: !0, configured: !0, url: chkUrl, transactionId: txnId, effectivePriceCents: acc.effectivePriceCents, discountPct: acc.discountPct });
   }
   let libDetailM = /^\/api\/library\/([a-z0-9_-]{4,64})$/i.exec(s);
   if (libDetailM && r === "GET") {
@@ -3327,22 +3359,25 @@ async function sn(e, t, n, a) {
     return S({ ok: !0 });
   }
   if (s === "/api/billing/webhook" && r === "POST") {
-    if (!t.STRIPE_WEBHOOK_SECRET) return S({ error: "Stripe webhook not configured." }, 503);
+    if (!t.PADDLE_WEBHOOK_SECRET) return S({ error: "Paddle webhook not configured." }, 503);
     let raw = await e.text();
-    if (!(await stripeSigOk(t.STRIPE_WEBHOOK_SECRET, raw, e.headers.get("stripe-signature") || ""))) return S({ error: "Invalid signature" }, 400);
+    if (!(await paddleSigOk(t.PADDLE_WEBHOOK_SECRET, raw, e.headers.get("paddle-signature") || ""))) return S({ error: "Invalid signature" }, 400);
     let evt = {};
     try { evt = JSON.parse(raw); } catch { return S({ error: "Bad JSON" }, 400); }
-    let obj = evt.data?.object || {}, owner = obj.metadata?.owner || obj.client_reference_id || "";
-    if (evt.type === "checkout.session.completed" && obj.metadata?.kind === "book_purchase" && owner && obj.metadata?.book_id) {
+    let etype = String(evt.event_type || ""), obj = evt.data || {}, cd = obj.custom_data || {}, owner = String(cd.owner || "");
+    if (etype === "transaction.completed" && cd.kind === "book_purchase" && owner && cd.book_id) {
       await ensureLibraryTables(t);
-      let now = Date.now();
-      await t.DB.prepare("INSERT INTO book_purchases (id, owner, book_id, status, amount_cents, currency, provider, provider_ref, created_at, updated_at) VALUES (?, ?, ?, 'paid', ?, ?, 'stripe', ?, ?, ?) ON CONFLICT(owner, book_id) DO UPDATE SET status = 'paid', provider_ref = excluded.provider_ref, amount_cents = excluded.amount_cents, updated_at = excluded.updated_at")
-        .bind("pur_" + ce().slice(0, 16), owner, String(obj.metadata.book_id), Number(obj.amount_total || 0), String(obj.currency || "USD").toUpperCase(), obj.id || obj.payment_intent || "stripe", now, now).run();
-    } else if ((evt.type === "checkout.session.completed" || evt.type === "invoice.paid") && owner) {
-      let plan = obj.metadata?.tier === "premium" ? "premium" : "pro";
-      await setUserTier(t, owner, plan, Date.now() + 35 * 864e5, obj.subscription || obj.customer || obj.id || "stripe");
-    } else if ((evt.type === "customer.subscription.deleted" || evt.type === "customer.subscription.paused") && owner) {
-      await setUserTier(t, owner, "free", 0, obj.id || "");
+      let now = Date.now(), amt = Math.max(0, Math.round(Number(obj.details?.totals?.grand_total ?? obj.details?.totals?.total ?? 0)));
+      await t.DB.prepare("INSERT INTO book_purchases (id, owner, book_id, status, amount_cents, currency, provider, provider_ref, created_at, updated_at) VALUES (?, ?, ?, 'paid', ?, ?, 'paddle', ?, ?, ?) ON CONFLICT(owner, book_id) DO UPDATE SET status = 'paid', provider = 'paddle', provider_ref = excluded.provider_ref, amount_cents = excluded.amount_cents, updated_at = excluded.updated_at")
+        .bind("pur_" + ce().slice(0, 16), owner, String(cd.book_id), amt, String(obj.currency_code || "USD").toUpperCase(), String(obj.id || "paddle"), now, now).run();
+    } else if ((etype === "transaction.completed" || etype === "subscription.activated" || etype === "subscription.updated") && owner && (cd.kind === "subscription" || etype.startsWith("subscription."))) {
+      let plan = cd.tier === "premium" ? "premium" : "pro";
+      let nextBill = obj.next_billed_at ? Date.parse(obj.next_billed_at) : 0;
+      let until = nextBill && Number.isFinite(nextBill) ? nextBill + 2 * 864e5 : Date.now() + 35 * 864e5;
+      if (obj.status === "paused" || obj.status === "canceled") await setUserTier(t, owner, "free", 0, String(obj.id || ""));
+      else await setUserTier(t, owner, plan, until, String(obj.subscription_id || obj.id || obj.customer_id || "paddle"));
+    } else if ((etype === "subscription.paused" || etype === "subscription.canceled") && owner) {
+      await setUserTier(t, owner, "free", 0, String(obj.id || ""));
     }
     return S({ ok: !0 });
   }
@@ -3406,27 +3441,24 @@ async function sn(e, t, n, a) {
   }
   if (s === "/api/billing/checkout" && r === "POST") {
     let b = await Ze(e), plan = b.plan === "pro" ? "pro" : "premium";
-    let priceId = plan === "pro" ? t.STRIPE_PRO_PRICE_ID : t.STRIPE_PREMIUM_PRICE_ID;
-    if (!t.STRIPE_SECRET_KEY || !priceId) {
+    let priceId = plan === "pro" ? t.PADDLE_PRO_PRICE_ID : t.PADDLE_PREMIUM_PRICE_ID;
+    if (!t.PADDLE_API_KEY || !priceId) {
       await Q(t, "plan_wait:" + o + ":" + Date.now(), JSON.stringify({ plan, at: Date.now() }));
       return S({ ok: !1, configured: !1, plan, message: "Paid checkout is launching soon. Your interest has been noted — your core Boringo account stays free and safe." });
     }
-    let body = new URLSearchParams({
-      mode: "subscription",
-      "line_items[0][price]": priceId,
-      "line_items[0][quantity]": "1",
-      client_reference_id: o,
-      "metadata[owner]": o,
-      "metadata[tier]": plan,
-      "subscription_data[metadata][owner]": o,
-      "subscription_data[metadata][tier]": plan,
-      success_url: n.origin + "/settings?upgraded=" + plan,
-      cancel_url: n.origin + "/settings#plan",
+    let pr = await fetch(paddleBase(t) + "/transactions", {
+      method: "POST",
+      headers: { authorization: "Bearer " + t.PADDLE_API_KEY, "content-type": "application/json" },
+      body: JSON.stringify({
+        collection_mode: "automatic",
+        items: [{ price_id: priceId, quantity: 1 }],
+        custom_data: { kind: "subscription", owner: o, tier: plan },
+      }),
     });
-    let sr = await fetch("https://api.stripe.com/v1/checkout/sessions", { method: "POST", headers: { authorization: "Bearer " + t.STRIPE_SECRET_KEY, "content-type": "application/x-www-form-urlencoded" }, body: body.toString() });
-    let sj = await sr.json().catch(() => ({}));
-    if (!sr.ok || !sj.url) return S({ ok: !1, configured: !0, error: "Could not start checkout right now. Please try again." }, 502);
-    return S({ ok: !0, configured: !0, url: sj.url });
+    let pj = await pr.json().catch(() => ({}));
+    let chkUrl = pj?.data?.checkout?.url || "";
+    if (!pr.ok || !chkUrl) return S({ ok: !1, configured: !0, error: "Could not start Paddle checkout right now. Please try again." }, 502);
+    return S({ ok: !0, configured: !0, url: chkUrl, transactionId: pj?.data?.id || "" });
   }
   return s === "/api/me" && r === "GET"
     ? S(await Ut(t, o))
@@ -4717,7 +4749,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   return secure(new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } }));
 }
 
-const APP_BUILD = "1.001-34662B";
+const APP_BUILD = "1.001-55DCC9";
 function cachePolicy(pathname, res) {
   const h = new Headers(res.headers);
   const p = String(pathname || "/").toLowerCase();

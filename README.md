@@ -36,7 +36,7 @@ Boringo includes a dedicated, separate administrator console for content and bus
   - **Overview** (real D1 metrics only, zero fabricated numbers)
   - **Library CMS** (draft/publish/archive/feature, cover & chunked file upload or HTTPS link, pricing & access modes, sample excerpts, takeaways, review moderation)
   - **Users** (search/filter, tier updates, book entitlement grants/revokes, suspend/restore — zero exposed passwords/tokens)
-  - **Subscriptions & Purchases** (real Stripe/entitlement records)
+  - **Subscriptions & Purchases** (real Paddle/entitlement records)
   - **BOBO & API Monitor** (provider status, 14-day real usage, Paid AI locked off)
   - **Settings & System Health** (integration checklist, admin email management, administrative audit log)
 

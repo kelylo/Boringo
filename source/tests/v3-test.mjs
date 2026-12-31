@@ -75,8 +75,12 @@ ok("Share sheet is non-scrollable, Ring-only for Free, with stronger Pro/Premium
 ok("Missed/overdue cards remain calm neutral surface (red text only)",
   rd("assets/styles.css").includes(".t3-missed{display:flex;flex-direction:column;gap:10px;padding:13px 14px;border-radius:18px;border:1px solid var(--ln);background:var(--sf);box-shadow:var(--sh)}")
 );
-ok("README, CHANGELOG & docs/API_CONFIGURATION.md exist for V1.001",
-  rd("README.md").includes("V1.001") && rd("CHANGELOG.md").includes("V1.001") && rd("docs/API_CONFIGURATION.md").includes("PAID_AI_ENABLED")
+ok("README, CHANGELOG & docs/API_CONFIGURATION.md exist for V1.001 (Paddle documented, no Stripe)",
+  rd("README.md").includes("V1.001") &&
+  rd("CHANGELOG.md").includes("V1.001") &&
+  rd("docs/API_CONFIGURATION.md").includes("PAID_AI_ENABLED") &&
+  rd("docs/API_CONFIGURATION.md").includes("PADDLE_API_KEY") &&
+  !/stripe/i.test(rd("docs/API_CONFIGURATION.md"))
 );
 const wrCfg = rd("wrangler.jsonc");
 const aiFile = rd("assets/styles.css") && rd(".assetsignore");

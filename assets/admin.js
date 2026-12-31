@@ -209,7 +209,7 @@ function sectionBody() {
         <section class="adm-panel">
           <div class="adm-panel-h"><h2>System &amp; AI posture</h2><span class="pill ok">V${esc(o.version)}</span></div>
           <div class="adm-notice ${o.bobo.ready ? "ok" : "warn"}">BOBO free-tier providers: Groq <b>${o.bobo.providers.groq ? "On" : "Off"}</b> · Gemini <b>${o.bobo.providers.gemini ? "On" : "Off"}</b> · Grok <b>${o.bobo.providers.grok ? "On" : "Off"}</b>. Paid AI is locked off for V1.001.</div>
-          <div class="adm-notice ${o.billing.stripeConfigured ? "ok" : "warn"}">Stripe billing: <b>${o.billing.stripeConfigured ? "Configured" : "Not configured yet (honest unavailable state active)"}</b> · Pending orders: ${o.billing.pendingPurchases} · Failed: ${o.billing.failedPurchases}</div>
+          <div class="adm-notice ${o.billing.paddleConfigured ? "ok" : "warn"}">Paddle Billing: <b>${o.billing.paddleConfigured ? "Configured" : "Not configured yet (honest unavailable state active)"}</b> · Pending orders: ${o.billing.pendingPurchases} · Failed: ${o.billing.failedPurchases}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri sm" data-go="library">Open Library CMS</button><button class="btn sm" data-go="users">Inspect Users</button><button class="btn sm" data-go="system">System Health</button></div>
         </section>
         <section class="adm-panel">
@@ -287,7 +287,7 @@ function sectionBody() {
     const b = state.billing;
     if (!b) return `<div class="adm-empty">Loading billing data…</div>`;
     return `
-      <div class="adm-notice ${b.stripeConfigured ? "ok" : "warn"}">Stripe keys: Secret <b>${b.stripeConfigured ? "Set" : "Missing"}</b> · Webhook <b>${b.webhookConfigured ? "Set" : "Missing"}</b> · Pro Price <b>${b.proPriceConfigured ? "Set" : "Missing"}</b> · Premium Price <b>${b.premiumPriceConfigured ? "Set" : "Missing"}</b>. No simulated payments or fabricated revenue are shown.</div>
+      <div class="adm-notice ${b.paddleConfigured ? "ok" : "warn"}">Paddle Billing (${esc(b.paddleEnv || "production")}): API Key <b>${b.paddleConfigured ? "Set" : "Missing"}</b> · Webhook <b>${b.webhookConfigured ? "Set" : "Missing"}</b> · Pro Price <b>${b.proPriceConfigured ? "Set" : "Missing"}</b> · Premium Price <b>${b.premiumPriceConfigured ? "Set" : "Missing"}</b>. No simulated payments or fabricated revenue are shown.</div>
       <section class="adm-panel">
         <div class="adm-panel-h"><h2>Active Pro &amp; Premium Subscribers</h2><small style="color:var(--mu)">${b.subscriptions.length} record(s)</small></div>
         ${b.subscriptions.length ? `<div class="adm-table-wrap"><table class="adm-tbl">
@@ -345,7 +345,7 @@ function sectionBody() {
       ["Gemini Free AI", sy.integrations.geminiAi, "Optional free provider"],
       ["Grok Base AI", sy.integrations.grokAi, "Optional provider"],
       ["Paid AI", false, "Intentionally disabled in V1.001"],
-      ["Stripe Checkout & Webhook", sy.integrations.stripe, "Optional (commerce)"],
+      ["Paddle Billing & Webhook", sy.integrations.paddle, "Optional (commerce)"],
     ];
     return `
       <div class="adm-grid2">

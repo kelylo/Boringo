@@ -27,7 +27,7 @@ You do **not** need to set up every variable at once. Follow these three buckets
    - `boringo-timer` Worker deployed with Cron Trigger `* * * * *` *(powers closed-app Web Push notifications)*
    - Second AI key (`GEMINI_API_KEY` + `GROQ_API_KEY`, or `GROK_API_KEY`) for automatic fallback if one hits a rate limit
 3. **Optional / Later (only if needed — do NOT enable yet)**
-   - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRO_PRICE_ID`, `STRIPE_PREMIUM_PRICE_ID`
+   - `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_PRO_PRICE_ID`, `PADDLE_PREMIUM_PRICE_ID` *(Paddle Billing — optional until launching paid plans)*
    - `BOOKS` *(R2 Bucket Binding — NOT needed for 100-page ebooks; D1 already stores up to **25 MB/book** for free with no card required)*
    - `ADMIN_ROUTE`, `ADMIN_EMAILS`, `ADMIN_SECRET`
    - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` *(auto-generated in D1 if left blank)*
@@ -96,14 +96,17 @@ Copy these names **character-for-character** (case-sensitive!).
 | `VAPID_PRIVATE_KEY` | **Secret (Encrypted)** | `boringo` main app | Optional | Base64url P-256 private key | Auto-generated & saved in D1 `settings` if omitted |
 | `VAPID_SUBJECT` | **Text Variable** | `boringo` main app | Optional | `mailto:niyonsabakevin15@gmail.com` | Contact URI for Web Push providers |
 
-### E. Stripe Billing & Library Book Checkout (Optional / Future)
+### E. Paddle Billing & Library Book Checkout (`https://www.paddle.com`) *(Optional / Future)*
+
+> **Why Paddle?** Paddle acts as your **Merchant of Record** — it handles global payments, VAT/GST/sales tax, invoices, and chargebacks automatically for digital products and subscriptions.
 
 | Exact Name | Cloudflare Type | Where to Add | Required? | Format / Value Example | Notes |
 |---|---|---|---|---|---|
-| `STRIPE_SECRET_KEY` | **Secret (Encrypted)** | `boringo` main app | Only when enabling payments | `sk_test_...` or `sk_live_...` | Enables `/api/billing/checkout` & `/api/library/:id/checkout` |
-| `STRIPE_WEBHOOK_SECRET` | **Secret (Encrypted)** | `boringo` main app | Only when enabling payments | `whsec_...` | Verifies `stripe-signature` on `POST /api/billing/webhook` |
-| `STRIPE_PRO_PRICE_ID` | **Text Variable** | `boringo` main app | Only for Pro subscriptions | `price_...` | Recurring Price ID for **Pro** plan |
-| `STRIPE_PREMIUM_PRICE_ID` | **Text Variable** | `boringo` main app | Only for Premium subscriptions | `price_...` | Recurring Price ID for **Premium** plan |
+| `PADDLE_API_KEY` | **Secret (Encrypted)** | `boringo` main app | Only when enabling payments | `pdl_sdbx_apikey_...` or `pdl_live_apikey_...` | Enables `/api/billing/checkout` & `/api/library/:id/checkout` |
+| `PADDLE_WEBHOOK_SECRET` | **Secret (Encrypted)** | `boringo` main app | Only when enabling payments | `pdl_ntfset_...` | Verifies `Paddle-Signature` (`ts=...;h1=...` HMAC-SHA256) on `POST /api/billing/webhook` |
+| `PADDLE_PRO_PRICE_ID` | **Text Variable** | `boringo` main app | Only for Pro subscriptions | `pri_01...` | Recurring Price ID for **Pro** plan |
+| `PADDLE_PREMIUM_PRICE_ID` | **Text Variable** | `boringo` main app | Only for Premium subscriptions | `pri_01...` | Recurring Price ID for **Premium** plan |
+| `PADDLE_ENV` | **Text Variable** | `boringo` main app | Optional | `sandbox` or `production` | Auto-detects `sandbox` if `PADDLE_API_KEY` starts with `pdl_sdbx_`; otherwise uses `production` |
 
 ### F. Advertising & SEO Verification
 
@@ -210,31 +213,44 @@ Adding **two** free providers (recommended: Groq + Gemini) gives BOBO automatic 
 4. **Optional VAPID keys:** You do **not** need to generate `VAPID_PUBLIC_KEY` or `VAPID_PRIVATE_KEY` — Boringo auto-generates and stores a valid EC P-256 keypair in D1 `settings` on first push setup. Only set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` (`mailto:you@domain.com`) if you want to pin your own keys across fresh databases.
    - *iOS Safari note:* External Web Push on iPhone/iPad requires installing Boringo via **Share → Add to Home Screen** (iOS 16.4+).
 
-### Step 7 — Stripe Payments & Paid Library Books *(Optional — when ready to sell)*
+### Step 7 — Paddle Billing Payments & Paid Library Books *(Optional — when ready to sell)*
 Until these keys are added, Boringo honestly shows *"not configured yet — no charge was made and no purchase was recorded"* with zero fake purchases.
 
-**How Library book pricing works automatically with Stripe:**
+**How Library book pricing works automatically with Paddle:**
 - Book price **`$0.00`**: Free for **Free**, **Pro**, and **Premium** users.
 - Book price **`> $0.00`**:
   - **Free** users pay **full price** (`100%`).
   - **Pro** users automatically get **50% off** (`Math.round(price_cents * 0.5)`).
   - **Premium** users get the book **free** (`$0`, immediate read & download).
+- Boringo creates **non-catalog inline Paddle transactions** for priced ebooks (`POST /transactions` with `tax_category: "ebooks"`), so you do **not** need to create a separate Paddle Price ID for every single book you upload in `/kelylo/`!
 
 **Setup steps when ready:**
-1. Create an account at [Stripe Dashboard](https://dashboard.stripe.com/).
-2. Start in **Test mode** first; copy **Secret key** (`sk_test_...`) → save in Cloudflare as Encrypted Secret `STRIPE_SECRET_KEY`.
-3. Create two recurring **Products** in Stripe:
-   - **Boringo Pro** → copy the Price ID (`price_...`) → save as `STRIPE_PRO_PRICE_ID`.
-   - **Boringo Premium** → copy the Price ID (`price_...`) → save as `STRIPE_PREMIUM_PRICE_ID`.
-4. Go to **Developers → Webhooks → Add endpoint**:
-   - **Endpoint URL:** `https://boringo.kelylo.workers.dev/api/billing/webhook`
-   - **Select these exact 4 events:**
-     - `checkout.session.completed`
-     - `invoice.paid`
-     - `customer.subscription.deleted`
-     - `customer.subscription.paused`
-5. Copy the endpoint **Signing secret** (`whsec_...`) → save in Cloudflare as Encrypted Secret `STRIPE_WEBHOOK_SECRET`.
-6. When fully tested, switch Stripe to Live mode and replace the 4 values with live keys.
+1. Create an account at [Paddle](https://www.paddle.com/) (and use **Sandbox** at [sandbox-vendors.paddle.com](https://sandbox-vendors.paddle.com/) to test before going live).
+2. **Create your API Key (`PADDLE_API_KEY`):**
+   - Go to **Developer tools → Authentication → API keys → New API key**.
+   - Grant permissions: **Transaction** (Write), **Product** (Read), **Price** (Read), **Customer** (Read/Write).
+   - Copy the key (`pdl_sdbx_apikey_...` for Sandbox, or `pdl_live_apikey_...` for Live).
+   - In Cloudflare (`boringo`), save it as **Encrypted Secret** named **`PADDLE_API_KEY`**.
+3. **Create your 2 Subscription Products & Prices:**
+   - Go to **Catalog → Products → New product**.
+   - Create **Boringo Pro** → add a recurring **Price** (monthly or annual) → copy its Price ID (`pri_...`) → save in Cloudflare as **Text Variable** **`PADDLE_PRO_PRICE_ID`**.
+   - Create **Boringo Premium** → add a recurring **Price** → copy its Price ID (`pri_...`) → save in Cloudflare as **Text Variable** **`PADDLE_PREMIUM_PRICE_ID`**.
+4. **Set your Default Payment Link (required by Paddle Checkout):**
+   - Go to **Checkout → Checkout settings → Default payment link**.
+   - Enter your approved domain: `https://boringo.kelylo.workers.dev` *(update when you buy a custom domain)*.
+5. **Create your Webhook Notification Destination (`PADDLE_WEBHOOK_SECRET`):**
+   - Go to **Developer tools → Notifications → New destination**.
+   - **Notification type:** `Webhook`
+   - **URL:** `https://boringo.kelylo.workers.dev/api/billing/webhook`
+   - **Select these exact 5 events:**
+     - `transaction.completed`
+     - `subscription.activated`
+     - `subscription.updated`
+     - `subscription.paused`
+     - `subscription.canceled`
+   - Save → copy the **Secret key** (`pdl_ntfset_...`).
+   - In Cloudflare (`boringo`), save it as **Encrypted Secret** named **`PADDLE_WEBHOOK_SECRET`**.
+6. **Optional environment flag:** Set **Text Variable** `PADDLE_ENV` = `sandbox` while testing (auto-detected automatically if your key starts with `pdl_sdbx_`), then remove it or set `production` when switching to live Paddle keys.
 
 ### Step 8 — Google Search Console Verification *(Optional)*
 1. Go to [Google Search Console](https://search.google.com/search-console) → add property `https://boringo.kelylo.workers.dev`.
@@ -254,7 +270,7 @@ Until these keys are added, Boringo honestly shows *"not configured yet — no c
 3. Click **Settings → Variables and Secrets** (for text vars & secrets) or **Settings → Bindings** (for `DB` D1).
 4. Click **Add**:
    - Choose **Text** for non-secret config (`APP_URL`, `GOOGLE_CLIENT_ID`, `ADMIN_ROUTE`, model overrides, Price IDs, `GOOGLE_SITE_VERIFICATION`).
-   - Choose **Secret** (encrypted) for every API key and secret (`GROQ_API_KEY`, `GEMINI_API_KEY`, `GROK_API_KEY`, `CRON_SECRET`, `ADMIN_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `VAPID_PRIVATE_KEY`).
+   - Choose **Secret** (encrypted) for every API key and secret (`GROQ_API_KEY`, `GEMINI_API_KEY`, `GROK_API_KEY`, `CRON_SECRET`, `ADMIN_SECRET`, `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `VAPID_PRIVATE_KEY`).
 5. Click **Save and Deploy** — new values take effect after deployment completes.
 
 ---
@@ -265,7 +281,7 @@ Until these keys are added, Boringo honestly shows *"not configured yet — no c
 | Check | How to Run | Expected Result |
 |---|---|---|
 | Health & DB | Open `https://boringo.kelylo.workers.dev/api/health` | `ok: true`, `version: "1.001"`, `paidAiEnabled: false`, non-empty `googleClientId` |
-| Admin & API Matrix | Sign in with Google at `/kelylo/` → **Settings & System** | Shows live **Ready / Off** status for D1, R2, Google Sign-In, Cron, VAPID, Groq, Gemini, Grok, Stripe (never prints secret values) |
+| Admin & API Matrix | Sign in with Google at `/kelylo/` → **Settings & System** | Shows live **Ready / Off** status for D1, R2, Google Sign-In, Cron, VAPID, Groq, Gemini, Grok, Paddle (never prints secret values) |
 | BOBO AI Monitor | In `/kelylo/` → **BOBO & API Monitor** | Active free providers show green **Active**; Paid AI shows **Disabled (V1.001)** |
 | Timer Worker | Open your `boringo-timer` Worker URL in a browser | Returns JSON `{ "ok": true, "status": 200, "target": "https://boringo.kelylo.workers.dev/api/cron" }` |
 
@@ -278,7 +294,7 @@ Until these keys are added, Boringo honestly shows *"not configured yet — no c
 | Closed-app push notifications don't arrive | `boringo-timer` still running old code or mismatched `CRON_SECRET` | Redeploy updated `timer-worker/boringo-timer-worker.js`, confirm `APP_URL1` = `https://boringo.kelylo.workers.dev` (or default), matching `CRON_SECRET` on **both** Workers, and cron trigger `* * * * *` |
 | Library CMS shows `Max 25.0 MB/book` | Normal free D1 storage mode | No action needed! Easily holds 100-page ebooks (typically 0.5–5 MB) with zero R2 cost or card required |
 | BOBO only gives offline replies | No AI key set, or invalid key format | Confirm `GROQ_API_KEY` (`gsk_...`) or `GEMINI_API_KEY` (`AIza...`) is saved as a Secret and redeploy |
-| Book/Plan checkout says *"not configured yet"* | Stripe secrets not added | Normal & honest until Step 7 (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, Price IDs) is completed |
+| Book/Plan checkout says *"not configured yet"* | Paddle secrets not added | Normal & honest until Step 7 (`PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_PRO_PRICE_ID`, `PADDLE_PREMIUM_PRICE_ID`) is completed |
 
 ---
 
