@@ -4792,28 +4792,29 @@ var Bn = {
     let admSlug = getAdminSlug(t);
     let admRe = new RegExp(`^\\/${admSlug}(\\/.*)?$`, "i");
     if (admRe.test(a.pathname) && (e.method === "GET" || e.method === "HEAD")) {
-      let admRes = cachePolicy("/admin.html", secure(await t.ASSETS.fetch(new Request(new URL("/admin.html", a), e))));
+      // Ask for "/admin", not "/admin.html": Cloudflare answers ".html" asset requests with an empty 307 redirect.
+      let admRes = cachePolicy("/admin.html", secure(await t.ASSETS.fetch(new Request(new URL("/admin", a), e))));
       let h = new Headers(admRes.headers);
       h.set("X-Robots-Tag", "noindex, nofollow");
       h.set("Cache-Control", "no-cache, no-store, must-revalidate");
-      return new Response(admRes.body, { status: 200, headers: h });
+      return new Response(admRes.body, { status: admRes.status, headers: h });
     }
-    if (/^\/admin\.html$/i.test(a.pathname)) {
+    if (/^\/admin(\.html)?\/?$/i.test(a.pathname)) {
       return secure(new Response("Not found", { status: 404, headers: { "x-robots-tag": "noindex, nofollow" } }));
     }
     let cleanDocM = /^\/(pricing|refund|terms|privacy|about)\/?$/i.exec(a.pathname);
     if (cleanDocM && (e.method === "GET" || e.method === "HEAD")) {
       let docPath = `/${cleanDocM[1].toLowerCase()}.html`;
-      let docRes = cachePolicy(docPath, secure(await t.ASSETS.fetch(new Request(new URL(docPath, a), e))));
+      let docRes = cachePolicy(docPath, secure(await t.ASSETS.fetch(new Request(new URL(docPath.replace(/\.html$/, ""), a), e))));
       return docRes;
     }
     let r = await t.ASSETS.fetch(e), isAppRoute = APP_ROUTES.test(a.pathname), isOffline = /^\/offline(\.html)?$/i.test(a.pathname);
     if (r.status === 404 && (e.method === "GET" || e.method === "HEAD")) {
       if (isAppRoute) {
-        let appRes = cachePolicy("/index.html", secure(await t.ASSETS.fetch(new Request(new URL("/index.html", a), e))));
+        let appRes = cachePolicy("/index.html", secure(await t.ASSETS.fetch(new Request(new URL("/", a), e))));
         let h = new Headers(appRes.headers);
         h.set("X-Robots-Tag", "noindex, nofollow");
-        return new Response(appRes.body, { status: 200, headers: h });
+        return new Response(appRes.body, { status: appRes.status, headers: h });
       }
       if (!/\.[a-z0-9]+$/i.test(a.pathname)) {
         return secure(new Response(
