@@ -33,8 +33,8 @@
       "!/sw.js"
     ]
   }
-  // Optional: after creating your D1 database or R2 bucket in Cloudflare Dashboard,
-  // you can paste the generated snippet here so bindings stay version-controlled in Git:
+  // Optional: after creating your D1 database in Cloudflare Dashboard,
+  // paste the generated snippet here so your DB binding stays version-controlled in Git:
   //
   // "d1_databases": [
   //   {
@@ -42,11 +42,8 @@
   //     "database_name": "boringo-db",
   //     "database_id": "<your-d1-database-id>"
   //   }
-  // ],
-  // "r2_buckets": [
-  //   {
-  //     "binding": "BOOKS",
-  //     "bucket_name": "boringo-books"
-  //   }
   // ]
+  //
+  // Note: Cloudflare R2 ("BOOKS") is NOT needed for normal ebooks (up to 100 pages / 25 MB).
+  // Boringo automatically stores uploaded ebooks in your free D1 database.
 }

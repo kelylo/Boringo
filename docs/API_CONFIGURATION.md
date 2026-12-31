@@ -22,13 +22,13 @@ You do **not** need to set up every variable at once. Follow these three buckets
    - `APP_URL` *(Text Variable — `https://boringo.kelylo.workers.dev`)*
    - `GOOGLE_CLIENT_ID` *(Text Variable — enables Google Sign-In & `/kelylo/` Admin access)*
    - At least **one** AI key: `GROQ_API_KEY` **or** `GEMINI_API_KEY` *(Encrypted Secret)*
-2. **Recommended for the complete V1.001 experience**
-   - `BOOKS` *(R2 Bucket Binding — allows ebook uploads up to 100 MB instead of 25 MB D1 chunks)*
+2. **Recommended for the complete V1.001 experience (all \$0 free tier)**
    - `CRON_SECRET` *(Encrypted Secret — set the **same** value on both `boringo` and `boringo-timer`)*
    - `boringo-timer` Worker deployed with Cron Trigger `* * * * *` *(powers closed-app Web Push notifications)*
    - Second AI key (`GEMINI_API_KEY` + `GROQ_API_KEY`, or `GROK_API_KEY`) for automatic fallback if one hits a rate limit
-3. **Optional / Later (when ready to charge money or customize)**
+3. **Optional / Later (only if needed — do NOT enable yet)**
    - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRO_PRICE_ID`, `STRIPE_PREMIUM_PRICE_ID`
+   - `BOOKS` *(R2 Bucket Binding — NOT needed for 100-page ebooks; D1 already stores up to **25 MB/book** for free with no card required)*
    - `ADMIN_ROUTE`, `ADMIN_EMAILS`, `ADMIN_SECRET`
    - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` *(auto-generated in D1 if left blank)*
    - `GOOGLE_SITE_VERIFICATION`
@@ -43,8 +43,8 @@ Copy these names **character-for-character** (case-sensitive!).
 
 | Exact Name | Cloudflare Type | Where to Add | Required? | Format / Value Example | Notes & Code Default |
 |---|---|---|---|---|---|
-| `DB` | **D1 Database Binding** | `boringo` main app | **Required** | Select your D1 database | Stores users, sync data, tasks, motivators, library, reviews, purchases, audit log, BOBO |
-| `BOOKS` | **R2 Bucket Binding** | `boringo` main app | Optional | Select your R2 bucket | Binary ebook files up to **100 MB/book**. Without it, D1 chunked fallback stores up to **25 MB/book** (`360 KB` chunks) |
+| `DB` | **D1 Database Binding** | `boringo` main app | **Required** | Select your D1 database | Stores users, sync data, tasks, motivators, **ebooks (up to 25 MB/book free)**, reviews, purchases, audit log, BOBO |
+| `BOOKS` | **R2 Bucket Binding** | `boringo` main app | **Not needed** *(optional >25 MB only)* | — | Skip this for 100-page ebooks — D1 stores them automatically with no card required |
 | `APP_URL` | **Text Variable** | `boringo` main app **and** `boringo-timer` | **Recommended** | `https://boringo.kelylo.workers.dev` | No trailing slash! Update when you connect a custom domain |
 
 ### B. Authentication & Private Admin Console (`/kelylo/`)
@@ -135,14 +135,13 @@ Copy these names **character-for-character** (case-sensitive!).
    - **D1 database:** select `boringo-db`
 4. Save and redeploy. Boringo creates all tables automatically on the first request (`Mt()`, `ensureAdminTables()`, `ensureLibraryTables()`).
 
-### Step 2 — Cloudflare R2 Bucket (`BOOKS`) *(Optional — Recommended for large ebooks)*
-1. Cloudflare Dashboard → **Storage & Databases → R2 Object Storage → Create bucket**.
-2. Name it e.g. `boringo-books` → keep default location → click **Create bucket**.
-3. Open your **Boringo** Worker/Pages project → **Settings → Bindings → Add → R2 Bucket**.
-   - **Variable name:** `BOOKS` *(exact uppercase)*
-   - **R2 bucket:** select `boringo-books`
-4. Save and redeploy.
-   - **How to confirm:** Open `/kelylo/` → **Library CMS**. You should see `Storage: Cloudflare R2 · Max 100.0 MB/book` (instead of `Cloudflare D1 · Max 25.0 MB/book`).
+### Step 2 — Ebook Storage *(Already Included — Skip R2!)*
+You **do not** need Cloudflare R2 (`BOOKS`) or a payment card for ebooks under 25 MB (a typical 100-page PDF or EPUB is **0.5–5 MB**).
+
+- Boringo automatically stores uploaded ebooks inside your free **Cloudflare D1 (`DB`)** database in `360 KB` chunks (up to **25 MB/book**).
+- Inside `/kelylo/` → **Library CMS**, you should see `Storage: Cloudflare D1 · Max 25.0 MB/book` — that is the expected free setup.
+- You can also choose **HTTPS URL** in Library CMS to link a file hosted elsewhere for free.
+- *(Only if you ever upload single files over 25 MB in the future would you optionally bind an R2 bucket named `BOOKS`.)*
 
 ### Step 3 — Application URL (`APP_URL`)
 1. Add a **Text Variable** named `APP_URL`:
@@ -248,11 +247,11 @@ Until these keys are added, Boringo honestly shows *"not configured yet — no c
 
 > **Why Workers needs `wrangler.jsonc`:** This repository now includes [wrangler.jsonc](../wrangler.jsonc) (`"main": "./_worker.js"`, `"binding": "ASSETS"`, `"keep_vars": true`) and [.assetsignore](../.assetsignore). Without `wrangler.jsonc`, Cloudflare Workers treats the repo as **static assets only** and disables **Runtime variables and secrets**, **Bindings**, and **Observability** in the dashboard.
 >
-> **Important for D1 (`DB`) and R2 (`BOOKS`):** Because `wrangler.jsonc` is the source of truth on Cloudflare Workers, after you add `DB` (D1) or `BOOKS` (R2) in the dashboard, copy the generated `d1_databases` / `r2_buckets` JSON snippet from Cloudflare into `wrangler.jsonc` (replace the commented example) so future Git deployments keep those bindings attached. Encrypted secrets are always preserved automatically, and `keep_vars: true` preserves plaintext dashboard variables.
+> **Important for D1 (`DB`):** Because `wrangler.jsonc` is the source of truth on Cloudflare Workers, after you add `DB` (D1) in the dashboard, copy the generated `d1_databases` JSON snippet from Cloudflare into `wrangler.jsonc` (replace the commented example) so future Git deployments keep `DB` attached. Encrypted secrets are always preserved automatically, and `keep_vars: true` preserves plaintext dashboard variables. *(You can skip `BOOKS` / R2 completely.)*
 
 1. Open [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages**.
 2. Click your project (**`boringo`** or **`boringo-timer`**).
-3. Click **Settings → Variables and Secrets** (for text vars & secrets) or **Settings → Bindings** (for `DB` D1 and `BOOKS` R2).
+3. Click **Settings → Variables and Secrets** (for text vars & secrets) or **Settings → Bindings** (for `DB` D1).
 4. Click **Add**:
    - Choose **Text** for non-secret config (`APP_URL`, `GOOGLE_CLIENT_ID`, `ADMIN_ROUTE`, model overrides, Price IDs, `GOOGLE_SITE_VERIFICATION`).
    - Choose **Secret** (encrypted) for every API key and secret (`GROQ_API_KEY`, `GEMINI_API_KEY`, `GROK_API_KEY`, `CRON_SECRET`, `ADMIN_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `VAPID_PRIVATE_KEY`).
@@ -277,7 +276,7 @@ Until these keys are added, Boringo honestly shows *"not configured yet — no c
 | Google Sign-In button won't appear | `GOOGLE_CLIENT_ID` missing or origin mismatch | Add `https://boringo.kelylo.workers.dev` under **Authorized JavaScript origins** in Google Cloud Console |
 | `/kelylo/` says *Access denied* (`403`) | Not signed in with an authorized Google email | Sign in using `niyonsabakevin@gmail.com` or an email listed in `ADMIN_EMAILS` / `admin_users` |
 | Closed-app push notifications don't arrive | `boringo-timer` still pinging old `boringo.pages.dev` or mismatched `CRON_SECRET` | Set `APP_URL=https://boringo.kelylo.workers.dev` and matching `CRON_SECRET` on **both** `boringo` and `boringo-timer`; verify cron trigger is `* * * * *` |
-| Library CMS caps uploads at 25 MB | `BOOKS` R2 binding not attached | Bind an R2 bucket named **`BOOKS`** to unlock 100 MB/book uploads |
+| Library CMS shows `Max 25.0 MB/book` | Normal free D1 storage mode | No action needed! Easily holds 100-page ebooks (typically 0.5–5 MB) with zero R2 cost or card required |
 | BOBO only gives offline replies | No AI key set, or invalid key format | Confirm `GROQ_API_KEY` (`gsk_...`) or `GEMINI_API_KEY` (`AIza...`) is saved as a Secret and redeploy |
 | Book/Plan checkout says *"not configured yet"* | Stripe secrets not added | Normal & honest until Step 7 (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, Price IDs) is completed |
 
