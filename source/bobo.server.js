@@ -17,16 +17,17 @@ var BO_CAT = /*@EXERCISES*/ [],
     "CREATE INDEX IF NOT EXISTS bobo_actions_owner ON bobo_actions(owner, at)",
     `CREATE TABLE IF NOT EXISTS bobo_usage (day TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, tin INTEGER NOT NULL DEFAULT 0, tout INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, key))`,
   ],
-  boGrokKey = (e, paid = !1) => (paid && e.PAID_GROK_API_KEY) || e.GROK_API_KEY || e.XAI_API_KEY || (String(e.GROQ_API_KEY || "").startsWith("xai-") ? e.GROQ_API_KEY : ""),
-  boGeminiKey = (e, paid = !1) => (paid && e.PAID_GEMINI_API_KEY) || e.GEMINI_API_KEY || "",
+  PAID_AI_ENABLED = !1, // Locked off for Boringo V1.001 — free-tier providers only
+  boGrokKey = (e, _paid = !1) => (PAID_AI_ENABLED && _paid && e.PAID_GROK_API_KEY) || e.GROK_API_KEY || e.XAI_API_KEY || (String(e.GROQ_API_KEY || "").startsWith("xai-") ? e.GROQ_API_KEY : ""),
+  boGeminiKey = (e, _paid = !1) => (PAID_AI_ENABLED && _paid && e.PAID_GEMINI_API_KEY) || e.GEMINI_API_KEY || "",
   boGroqKey = (e) => (e.GROQ_API_KEY && !String(e.GROQ_API_KEY).startsWith("xai-") ? e.GROQ_API_KEY : ""),
-  boKeys = (e, paid = !1) => ({ groq: !!boGroqKey(e), grok: !!boGrokKey(e, paid), gemini: !!boGeminiKey(e, paid) }),
-  boReady = (e) => { let k = boKeys(e, !0); return !!(k.groq || k.grok || k.gemini); },
+  boKeys = (e, paid = !1) => ({ groq: !!boGroqKey(e), grok: !!boGrokKey(e, PAID_AI_ENABLED && paid), gemini: !!boGeminiKey(e, PAID_AI_ENABLED && paid) }),
+  boReady = (e) => { let k = boKeys(e, !1); return !!(k.groq || k.grok || k.gemini); },
   boModel = (e, p, tier = "free") => {
     if (p === "groq") return e.GROQ_MODEL || "openai/gpt-oss-120b";
-    if (p === "grok") return (tier === "premium" && e.PAID_GROK_API_KEY) ? (e.PAID_GROK_MODEL || "grok-3") : (tier === "pro" && e.PAID_GROK_API_KEY) ? (e.PAID_GROK_MODEL || "grok-3-mini") : (e.GROK_MODEL || "grok-3-mini");
-    if (tier === "premium" && e.PAID_GEMINI_API_KEY) return e.PAID_GEMINI_MODEL || "gemini-3.5-flash";
-    if (tier === "pro" && e.PAID_GEMINI_API_KEY) return e.PRO_GEMINI_MODEL || e.GEMINI_MODEL || "gemini-3.5-flash-lite";
+    if (p === "grok") return (PAID_AI_ENABLED && tier === "premium" && e.PAID_GROK_API_KEY) ? (e.PAID_GROK_MODEL || "grok-3") : (PAID_AI_ENABLED && tier === "pro" && e.PAID_GROK_API_KEY) ? (e.PAID_GROK_MODEL || "grok-3-mini") : (e.GROK_MODEL || "grok-3-mini");
+    if (PAID_AI_ENABLED && tier === "premium" && e.PAID_GEMINI_API_KEY) return e.PAID_GEMINI_MODEL || "gemini-3.5-flash";
+    if (PAID_AI_ENABLED && tier === "pro" && e.PAID_GEMINI_API_KEY) return e.PRO_GEMINI_MODEL || e.GEMINI_MODEL || "gemini-3.5-flash-lite";
     return e.GEMINI_MODEL || "gemini-3.5-flash-lite";
   },
   boId = () => ce().slice(0, 24),

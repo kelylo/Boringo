@@ -1944,8 +1944,12 @@ async function Mt(e) {
     Je.add(e.DB);
   }
 }
-var LIB_READY = new WeakSet(),
+var INITIAL_ADMIN_EMAIL = "niyonsabakevin@gmail.com",
+  ADMIN_READY = new WeakSet(),
+  LIB_READY = new WeakSet(),
   LIB_TIERS = ["free", "pro", "premium"],
+  LIB_ACCESS_MODES = ["free", "purchase", "subscription", "both"],
+  LIB_STATUSES = ["draft", "published", "archived"],
   LIB_EXT_MIME = {
     ".pdf": "application/pdf",
     ".epub": "application/epub+zip",
@@ -1954,8 +1958,88 @@ var LIB_READY = new WeakSet(),
     ".md": "text/markdown; charset=utf-8",
     ".zip": "application/zip",
   };
+function getAdminSlug(env) {
+  let raw = String(env?.ADMIN_ROUTE || "kelylo").replace(/^\/+|\/+$/g, "").toLowerCase();
+  return /^[a-z0-9_-]{3,40}$/.test(raw) ? raw : "kelylo";
+}
+async function ensureAdminTables(e) {
+  if (!e?.DB || ADMIN_READY.has(e.DB)) return;
+  try { await e.DB.prepare("ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0").run(); }
+  catch (err) { if (!/duplicate column/i.test(String(err?.message || err))) throw err; }
+  await e.DB.batch([
+    e.DB.prepare(`CREATE TABLE IF NOT EXISTS admin_users (
+      email TEXT PRIMARY KEY,
+      role TEXT NOT NULL DEFAULT 'admin',
+      added_by TEXT NOT NULL DEFAULT 'system',
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER NOT NULL
+    )`),
+    e.DB.prepare(`CREATE TABLE IF NOT EXISTS admin_audit_log (
+      id TEXT PRIMARY KEY,
+      actor_email TEXT NOT NULL,
+      action TEXT NOT NULL,
+      target_type TEXT NOT NULL DEFAULT '',
+      target_id TEXT NOT NULL DEFAULT '',
+      detail TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL
+    )`),
+    e.DB.prepare("CREATE INDEX IF NOT EXISTS admin_audit_at ON admin_audit_log(created_at DESC)"),
+    e.DB.prepare("INSERT OR IGNORE INTO admin_users (email, role, added_by, active, created_at) VALUES (?, 'owner', 'system', 1, ?)").bind(INITIAL_ADMIN_EMAIL, Date.now()),
+  ]);
+  ADMIN_READY.add(e.DB);
+}
+async function getAuthorizedAdminEmails(e) {
+  await ensureAdminTables(e);
+  let out = new Set([INITIAL_ADMIN_EMAIL]);
+  for (let em of String(e.ADMIN_EMAILS || "").split(",")) {
+    let n = normEmail(em);
+    if (validEmail(n)) out.add(n);
+  }
+  let rows = (await e.DB.prepare("SELECT email FROM admin_users WHERE active = 1").all()).results || [];
+  for (let r of rows) {
+    let n = normEmail(r.email);
+    if (validEmail(n)) out.add(n);
+  }
+  return out;
+}
+async function requireAdmin(t, e) {
+  await ensureAdminTables(t);
+  let ses = await vt(t, e);
+  if (ses?.owner) {
+    let u = await t.DB.prepare("SELECT owner, email, email_verified, google_sub, disabled FROM users WHERE owner = ?").bind(ses.owner).first();
+    if (u && !u.disabled && u.email && Number(u.email_verified) === 1 && u.google_sub) {
+      let em = normEmail(u.email);
+      let admins = await getAuthorizedAdminEmails(t);
+      if (admins.has(em)) return { ok: !0, actorEmail: em, via: "google", owner: u.owner };
+    }
+  }
+  let ak = e.headers.get("x-admin-key") || "";
+  if (t.ADMIN_SECRET && ak && De(ak, t.ADMIN_SECRET)) {
+    return { ok: !0, actorEmail: "admin-secret", via: "secret", owner: "" };
+  }
+  return null;
+}
+async function logAdminAction(t, actorEmail, action, targetType = "", targetId = "", detail = "") {
+  try {
+    await ensureAdminTables(t);
+    await t.DB.prepare("INSERT INTO admin_audit_log (id, actor_email, action, target_type, target_id, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind("aud_" + ce().slice(0, 16), String(actorEmail || "unknown"), String(action || "").slice(0, 80), String(targetType || "").slice(0, 40), String(targetId || "").slice(0, 80), String(detail || "").slice(0, 280), Date.now()).run();
+  } catch {}
+}
+var LIB_ALTERS = [
+  "ALTER TABLE library_books ADD COLUMN status TEXT NOT NULL DEFAULT 'published'",
+  "ALTER TABLE library_books ADD COLUMN access_mode TEXT NOT NULL DEFAULT 'free'",
+  "ALTER TABLE library_books ADD COLUMN price_cents INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE library_books ADD COLUMN currency TEXT NOT NULL DEFAULT 'USD'",
+  "ALTER TABLE library_books ADD COLUMN page_count INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE library_books ADD COLUMN takeaways_json TEXT NOT NULL DEFAULT '[]'",
+  "ALTER TABLE library_books ADD COLUMN preview_text TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE library_books ADD COLUMN featured INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE library_books ADD COLUMN published_at INTEGER NOT NULL DEFAULT 0",
+];
 async function ensureLibraryTables(e) {
   if (!e?.DB || LIB_READY.has(e.DB)) return;
+  await ensureAdminTables(e);
   await e.DB.batch([
     e.DB.prepare(`CREATE TABLE IF NOT EXISTS library_books (
       id TEXT PRIMARY KEY,
@@ -1973,6 +2057,15 @@ async function ensureLibraryTables(e) {
       cover_data TEXT NOT NULL DEFAULT '',
       downloads INTEGER NOT NULL DEFAULT 0,
       published INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL DEFAULT 'published',
+      access_mode TEXT NOT NULL DEFAULT 'free',
+      price_cents INTEGER NOT NULL DEFAULT 0,
+      currency TEXT NOT NULL DEFAULT 'USD',
+      page_count INTEGER NOT NULL DEFAULT 0,
+      takeaways_json TEXT NOT NULL DEFAULT '[]',
+      preview_text TEXT NOT NULL DEFAULT '',
+      featured INTEGER NOT NULL DEFAULT 0,
+      published_at INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     )`),
@@ -1982,8 +2075,77 @@ async function ensureLibraryTables(e) {
       data TEXT NOT NULL,
       PRIMARY KEY (book_id, idx)
     )`),
+    e.DB.prepare(`CREATE TABLE IF NOT EXISTS book_purchases (
+      id TEXT PRIMARY KEY,
+      owner TEXT NOT NULL,
+      book_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      amount_cents INTEGER NOT NULL DEFAULT 0,
+      currency TEXT NOT NULL DEFAULT 'USD',
+      provider TEXT NOT NULL DEFAULT 'stripe',
+      provider_ref TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      UNIQUE(owner, book_id)
+    )`),
+    e.DB.prepare(`CREATE TABLE IF NOT EXISTS book_reviews (
+      id TEXT PRIMARY KEY,
+      book_id TEXT NOT NULL,
+      owner TEXT NOT NULL,
+      author_name TEXT NOT NULL DEFAULT '',
+      rating INTEGER NOT NULL,
+      body TEXT NOT NULL DEFAULT '',
+      verified_purchase INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      UNIQUE(book_id, owner)
+    )`),
+    e.DB.prepare(`CREATE TABLE IF NOT EXISTS book_reading (
+      owner TEXT NOT NULL,
+      book_id TEXT NOT NULL,
+      added INTEGER NOT NULL DEFAULT 1,
+      progress_pct INTEGER NOT NULL DEFAULT 0,
+      current_page INTEGER NOT NULL DEFAULT 0,
+      last_opened_at INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (owner, book_id)
+    )`),
+    e.DB.prepare(`CREATE TABLE IF NOT EXISTS download_tokens (
+      token TEXT PRIMARY KEY,
+      owner TEXT NOT NULL,
+      book_id TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      used_at INTEGER NOT NULL DEFAULT 0
+    )`),
   ]);
+  for (let sql of LIB_ALTERS) {
+    try { await e.DB.prepare(sql).run(); } catch (err) { if (!/duplicate column/i.test(String(err?.message || err))) throw err; }
+  }
+  try {
+    await e.DB.prepare("UPDATE library_books SET status = CASE WHEN published = 1 THEN 'published' ELSE 'draft' END WHERE status = ''").run();
+    await e.DB.prepare("UPDATE library_books SET published_at = created_at WHERE status = 'published' AND published_at = 0").run();
+  } catch {}
   LIB_READY.add(e.DB);
+}
+function parseTakeaways(raw) {
+  let arr = raw;
+  if (typeof raw === "string") {
+    try { arr = JSON.parse(raw); } catch { arr = raw.split(/\r?\n/); }
+  }
+  if (!Array.isArray(arr)) return [];
+  return arr.map((x) => String(x || "").trim().slice(0, 140)).filter(Boolean).slice(0, 10);
+}
+function deriveBookAccess(row, callerTier = "free", purchaseRow = null) {
+  let allowedTiers = parseAllowedTiers(row.allowed_tiers, !1);
+  let mode = LIB_ACCESS_MODES.includes(String(row.access_mode || "").toLowerCase()) ? String(row.access_mode).toLowerCase() : (allowedTiers.includes("free") ? "free" : "subscription");
+  let priceCents = Math.max(0, Math.floor(Number(row.price_cents || 0)));
+  let paidPurchase = purchaseRow && (purchaseRow.status === "paid" || purchaseRow.status === "admin_grant");
+  let subIncluded = (mode === "subscription" || mode === "both") && allowedTiers.includes(callerTier);
+  let isFree = mode === "free" && allowedTiers.includes(callerTier);
+  let hasAccess = !!(paidPurchase || isFree || subIncluded);
+  let ctaType = hasAccess ? "read" : (mode === "purchase" || (mode === "both" && priceCents > 0)) ? "buy" : mode === "subscription" ? "subscribe" : (row.preview_text ? "preview" : "subscribe");
+  let accessLabel = mode === "free" ? "Free" : mode === "purchase" ? (priceCents > 0 ? `$${(priceCents / 100).toFixed(2)}` : "Paid") : mode === "subscription" ? (allowedTiers.includes("pro") ? "Pro & Premium" : allowedTiers.includes("premium") ? "Premium" : "Members") : (priceCents > 0 ? `$${(priceCents / 100).toFixed(2)} or Plan` : "Included in Plan");
+  let lowestPaidTier = allowedTiers.includes("pro") ? "pro" : allowedTiers.includes("premium") ? "premium" : "pro";
+  return { allowedTiers, accessMode: mode, priceCents, currency: String(row.currency || "USD").toUpperCase(), owned: !!paidPurchase, subIncluded: !!subIncluded, isFree: !!isFree, hasAccess, canDownload: hasAccess, ctaType, accessLabel, lowestPaidTier };
 }
 function parseAllowedTiers(raw, fallbackAll = !0) {
   let arr = raw;
@@ -2011,28 +2173,41 @@ function isAdminReq(e, t) {
   let ak = e.headers.get("x-admin-key") || "";
   return !!(t.ADMIN_SECRET && ak && De(ak, t.ADMIN_SECRET));
 }
-async function resolveCallerTier(t, e) {
+async function resolveCallerCtx(t, e) {
   try {
     let ses = await vt(t, e);
-    if (!ses?.owner) return "free";
-    return (await getUserTier(t, ses.owner)).tier || "free";
-  } catch { return "free"; }
+    if (!ses?.owner) return { owner: "", tier: "free", signedIn: !1 };
+    let u = await t.DB.prepare("SELECT name, email, google_sub, password_hash FROM users WHERE owner = ?").bind(ses.owner).first();
+    let tr = await getUserTier(t, ses.owner);
+    return { owner: ses.owner, tier: tr.tier || "free", signedIn: !!(u?.google_sub || u?.password_hash), name: u?.name || "", email: u?.email || "" };
+  } catch { return { owner: "", tier: "free", signedIn: !1 }; }
 }
+async function resolveCallerTier(t, e) { return (await resolveCallerCtx(t, e)).tier; }
 function b64ToBytes(b64) {
   let bin = atob(String(b64 || "").replace(/\s+/g, ""));
   let out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
-function formatLibBook(row, callerTier = "free", includeAdmin = !1) {
-  let allowedTiers = parseAllowedTiers(row.allowed_tiers, !1);
+function formatLibBook(row, callerTier = "free", includeAdmin = !1, extra = {}) {
+  let acc = deriveBookAccess(row, callerTier, extra.purchase || null);
+  let status = LIB_STATUSES.includes(String(row.status || "")) ? row.status : (row.published ? "published" : "draft");
+  let rev = extra.reviewAgg || { avg: 0, count: 0 };
+  let reading = extra.reading || null;
   let out = {
     id: row.id,
     title: row.title,
     author: row.author || "",
     description: row.description || "",
     category: row.category || "General",
-    allowedTiers,
+    status,
+    featured: !!row.featured,
+    pageCount: Number(row.page_count || 0),
+    takeaways: parseTakeaways(row.takeaways_json),
+    hasPreview: !!String(row.preview_text || "").trim(),
+    publishedAt: Number(row.published_at || row.created_at || 0),
+    avgRating: rev.count > 0 ? Number(Number(rev.avg || 0).toFixed(1)) : null,
+    reviewCount: Number(rev.count || 0),
     fileName: row.file_name || "",
     mimeType: row.mime_type || "application/pdf",
     fileSize: Number(row.file_size || 0),
@@ -2041,11 +2216,14 @@ function formatLibBook(row, callerTier = "free", includeAdmin = !1) {
     downloads: Number(row.downloads || 0),
     createdAt: Number(row.created_at || 0),
     updatedAt: Number(row.updated_at || 0),
-    canDownload: allowedTiers.includes(callerTier),
+    reading: reading ? { added: !!reading.added, progressPct: Number(reading.progress_pct || 0), currentPage: Number(reading.current_page || 0), lastOpenedAt: Number(reading.last_opened_at || 0) } : null,
+    ...acc,
   };
+  if (extra.includePreview) out.previewText = String(row.preview_text || "");
   if (includeAdmin) {
-    out.published = !!row.published;
+    out.published = status === "published";
     out.chunkCount = Number(row.chunk_count || 0);
+    out.previewText = String(row.preview_text || "");
     if (row.storage_kind === "url") out.externalUrl = row.storage_key || "";
   }
   return out;
@@ -2101,13 +2279,22 @@ async function vt(e, t) {
   if (!n) return null;
   let a = await b(n[1]),
     s = await e.DB.prepare("SELECT owner, last_seen FROM sessions WHERE token_hash = ?").bind(a).first();
-  return s
-    ? s.last_seen < Date.now() - Qt * 864e5 || !(await v(e, s.owner))
-      ? (await e.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(a).run(), null)
-      : (s.last_seen < Date.now() - 36e5 &&
-          (await e.DB.prepare("UPDATE sessions SET last_seen = ? WHERE token_hash = ?").bind(Date.now(), a).run()),
-        { owner: s.owner, hash: a })
-    : null;
+  if (!s) return null;
+  if (s.last_seen < Date.now() - Qt * 864e5 || !(await v(e, s.owner))) {
+    await e.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(a).run();
+    return null;
+  }
+  try {
+    let du = await e.DB.prepare("SELECT disabled FROM users WHERE owner = ?").bind(s.owner).first();
+    if (du?.disabled) {
+      await e.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(a).run();
+      return null;
+    }
+  } catch {}
+  if (s.last_seen < Date.now() - 36e5) {
+    await e.DB.prepare("UPDATE sessions SET last_seen = ? WHERE token_hash = ?").bind(Date.now(), a).run();
+  }
+  return { owner: s.owner, hash: a };
 }
 async function Ze(e, t = 8192) {
   if (Number(e.headers.get("content-length") || 0) > t) throw new de.UserError("Request too large.", 413);
@@ -2208,11 +2395,11 @@ async function pushRotate(e, req) {
   return S({ ok: !0 });
 }
 async function getUserTier(e, o) {
-  let hasPaidKey = !!(e.PAID_GEMINI_API_KEY || e.PAID_GROK_API_KEY);
+  // Paid AI is explicitly disabled for Boringo V1.001 — free-tier providers only.
   let base = {
     free: { tier: "free", adFree: !1, limit: +(e.BOBO_FREE_DAILY || 10), maxOut: 1024, thinking: "minimal", engine: "Boringo Standard", allowPaidAi: !1, allowSnap: !1, allowVoice: !1, allowResearch: !1, maxTargets: 1 },
-    pro: { tier: "pro", adFree: !0, limit: +(e.BOBO_PRO_DAILY || 40), maxOut: 2400, thinking: "low", engine: hasPaidKey ? "Pro \u00B7 Paid AI" : "Pro \u00B7 Enhanced", allowPaidAi: hasPaidKey, allowSnap: !1, allowVoice: !1, allowResearch: !1, maxTargets: 5 },
-    premium: { tier: "premium", adFree: !0, limit: +(e.BOBO_PREMIUM_DAILY || 120), maxOut: 4096, thinking: "medium", engine: hasPaidKey ? "Premium \u00B7 Paid AI Deep" : "Premium \u00B7 Full Access", allowPaidAi: hasPaidKey, allowSnap: !0, allowVoice: !0, allowResearch: !0, maxTargets: 999 },
+    pro: { tier: "pro", adFree: !0, limit: +(e.BOBO_PRO_DAILY || 40), maxOut: 2400, thinking: "low", engine: "Pro \u00B7 Enhanced", allowPaidAi: !1, allowSnap: !1, allowVoice: !1, allowResearch: !1, maxTargets: 5 },
+    premium: { tier: "premium", adFree: !0, limit: +(e.BOBO_PREMIUM_DAILY || 120), maxOut: 4096, thinking: "medium", engine: "Premium \u00B7 Full Access", allowPaidAi: !1, allowSnap: !0, allowVoice: !0, allowResearch: !0, maxTargets: 999 },
   };
   if (!o) return { ...base.free, tierUntil: 0, billingId: "" };
   let row = null;
@@ -2243,7 +2430,7 @@ async function stripeSigOk(secret, bodyText, sigHeader) {
   return De(hex, parts.v1);
 }
 async function Ut(e, o = null) {
-  let out = { today: C(e), version: "1.003", googleClientId: e.GOOGLE_CLIENT_ID || "", billingConfigured: !!(e.STRIPE_SECRET_KEY && (e.STRIPE_PREMIUM_PRICE_ID || e.STRIPE_PRO_PRICE_ID)) };
+  let out = { today: C(e), version: "1.001", googleClientId: e.GOOGLE_CLIENT_ID || "", paidAiEnabled: !1, billingConfigured: !!(e.STRIPE_SECRET_KEY && (e.STRIPE_PREMIUM_PRICE_ID || e.STRIPE_PRO_PRICE_ID)), directCheckoutConfigured: !!e.STRIPE_SECRET_KEY };
   if (o) {
     let u = await e.DB.prepare("SELECT owner, name, role, connection_status, ad_eligibility, recovery_code_hash, timezone, google_sub, email, email_verified, password_hash, auth_provider, avatar_url FROM users WHERE owner = ?").bind(String(o)).first();
     let tr = await getUserTier(e, o);
@@ -2284,7 +2471,7 @@ async function Ut(e, o = null) {
   return out;
 }
 async function an(e) {
-  let t = { database: "ok", version: "1.003" };
+  let t = { database: "ok", version: "1.001" };
   t.google = e.GOOGLE_CLIENT_ID ? "configured" : "Optional: add GOOGLE_CLIENT_ID (Text) in Variables and Secrets to enable Google Sign-In.";
   t.billing = e.STRIPE_SECRET_KEY && (e.STRIPE_PREMIUM_PRICE_ID || e.STRIPE_PRO_PRICE_ID) ? "configured" : "pending_stripe_keys";
   t.paidAi = !!(e.PAID_GEMINI_API_KEY || e.PAID_GROK_API_KEY || e.GEMINI_API_KEY || e.GROK_API_KEY || e.XAI_API_KEY);
@@ -2475,7 +2662,7 @@ async function sn(e, t, n, a) {
   if ((r === "POST" || r === "PUT" || r === "DELETE") && !["/api/telegram/webhook", "/api/cron", "/api/ads/admin", "/api/push/rotate"].includes(s) && !(s.startsWith("/api/admin/library") && e.headers.get("x-admin-key"))) {
     let orig = e.headers.get("origin");
     if (orig) {
-      let okOrig = orig === n.origin || orig === "https://boringo.pages.dev" || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(orig);
+      let okOrig = orig === n.origin || orig === "https://boringo.kelylo.workers.dev" || orig === "https://boringo.pages.dev" || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(orig);
       if (!okOrig) return S({ error: "Forbidden origin" }, 403);
     }
   }
@@ -2501,20 +2688,321 @@ async function sn(e, t, n, a) {
   }
   if ((s !== "/api/cron" && !s.startsWith("/api/bobo") && !s.startsWith("/api/billing/webhook") && (await rn(t, a)), s === "/api/health" && r === "GET"))
     return S({ ok: !0, build: APP_BUILD, bobo: boReady(t), ...(await Ut(t)), setup: await an(t) });
+  if (s === "/api/admin/session" && r === "GET") {
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
+    return S({ ok: !0, email: adm.actorEmail, via: adm.via, role: adm.actorEmail === INITIAL_ADMIN_EMAIL ? "owner" : "admin", version: "1.001", build: APP_BUILD, adminRoute: "/" + getAdminSlug(t) + "/", paidAiEnabled: !1 });
+  }
   if (s === "/api/admin/tier" && r === "POST") {
-    let ak = e.headers.get("x-admin-key") || "";
-    if (!t.ADMIN_SECRET || !De(ak, t.ADMIN_SECRET)) return S({ error: "forbidden" }, 403);
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
     let b = await Ze(e), targetOwner = String(b.owner || "").trim(), nextTier = String(b.tier || "free").toLowerCase(), days = Math.max(0, Number(b.days || 0));
     if (!targetOwner || !["free", "premium", "pro"].includes(nextTier)) return S({ error: "Provide valid owner and tier (free|premium|pro)." }, 400);
     let until = nextTier === "free" ? 0 : days > 0 ? Date.now() + days * 864e5 : 0;
     let res = await setUserTier(t, targetOwner, nextTier, until, String(b.billingId || "admin"));
+    await logAdminAction(t, adm.actorEmail, "user.tier", "user", targetOwner, `Set tier=${nextTier}${days ? ` (${days}d)` : ""}`);
     return S({ ok: !0, owner: targetOwner, ...res });
+  }
+  if (s === "/api/admin/overview" && r === "GET") {
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
+    await ensureLibraryTables(t);
+    let now = Date.now(), d7 = now - 7 * 864e5, d30 = now - 30 * 864e5;
+    let day7 = boDay(now - 6 * 864e5);
+    let [uTot, u7, u30, uSub, bPub, bDraft, bArch, bDl, revCnt, pPaid, pPend, pFail, bo7, auditRows] = await Promise.all([
+      t.DB.prepare("SELECT COUNT(*) AS n FROM users").first(),
+      t.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE last_active_at >= ?").bind(d7).first(),
+      t.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE last_active_at >= ?").bind(d30).first(),
+      t.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE tier IN ('pro','premium') AND (tier_until = 0 OR tier_until > ?)").bind(now).first(),
+      t.DB.prepare("SELECT COUNT(*) AS n FROM library_books WHERE status = 'published'").first(),
+      t.DB.prepare("SELECT COUNT(*) AS n FROM library_books WHERE status = 'draft'").first(),
+      t.DB.prepare("SELECT COUNT(*) AS n FROM library_books WHERE status = 'archived'").first(),
+      t.DB.prepare("SELECT COALESCE(SUM(downloads), 0) AS n FROM library_books").first(),
+      t.DB.prepare("SELECT COUNT(*) AS n FROM book_reviews").first(),
+      t.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount_cents), 0) AS sum FROM book_purchases WHERE status = 'paid'").first(),
+      t.DB.prepare("SELECT COUNT(*) AS n FROM book_purchases WHERE status = 'pending'").first(),
+      t.DB.prepare("SELECT COUNT(*) AS n FROM book_purchases WHERE status = 'failed'").first(),
+      t.DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM bobo_usage WHERE day >= ? AND key LIKE 'u:%'").bind(day7).first().catch(() => ({ n: 0 })),
+      t.DB.prepare("SELECT id, actor_email, action, target_type, target_id, detail, created_at FROM admin_audit_log ORDER BY created_at DESC LIMIT 10").all(),
+    ]);
+    let bk = boKeys(t, !1);
+    return S({
+      ok: !0,
+      version: "1.001",
+      build: APP_BUILD,
+      paidAiEnabled: !1,
+      users: { total: Number(uTot?.n || 0), active7d: Number(u7?.n || 0), active30d: Number(u30?.n || 0), subscribers: Number(uSub?.n || 0) },
+      library: { published: Number(bPub?.n || 0), draft: Number(bDraft?.n || 0), archived: Number(bArch?.n || 0), downloads: Number(bDl?.n || 0), reviews: Number(revCnt?.n || 0) },
+      billing: { paidPurchases: Number(pPaid?.n || 0), paidRevenueCents: Number(pPaid?.sum || 0), pendingPurchases: Number(pPend?.n || 0), failedPurchases: Number(pFail?.n || 0), stripeConfigured: !!t.STRIPE_SECRET_KEY },
+      bobo: { ready: boReady(t), requests7d: Number(bo7?.n || 0), providers: bk },
+      audit: (auditRows.results || []).map((a) => ({ id: a.id, actorEmail: a.actor_email, action: a.action, targetType: a.target_type, targetId: a.target_id, detail: a.detail, createdAt: Number(a.created_at || 0) })),
+    });
+  }
+  if (s === "/api/admin/users" && r === "GET") {
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
+    await ensureLibraryTables(t);
+    let qStr = String(n.searchParams.get("q") || "").trim().toLowerCase();
+    let tierF = String(n.searchParams.get("tier") || "all").toLowerCase();
+    let rows = (await t.DB.prepare("SELECT owner, name, email, email_verified, auth_provider, google_sub, tier, tier_until, disabled, connection_status, created_at, last_active_at FROM users ORDER BY last_active_at DESC, created_at DESC LIMIT 300").all()).results || [];
+    let pRows = (await t.DB.prepare("SELECT bp.owner, bp.book_id, bp.status, lb.title FROM book_purchases bp LEFT JOIN library_books lb ON lb.id = bp.book_id WHERE bp.status IN ('paid','admin_grant')").all()).results || [];
+    let pByOwner = new Map();
+    for (let pr of pRows) {
+      let arr = pByOwner.get(pr.owner) || [];
+      arr.push({ bookId: pr.book_id, title: pr.title || pr.book_id, status: pr.status });
+      pByOwner.set(pr.owner, arr);
+    }
+    let admins = await getAuthorizedAdminEmails(t);
+    let users = rows.map((u) => {
+      let ent = pByOwner.get(u.owner) || [];
+      let rawT = String(u.tier || "free").toLowerCase();
+      let until = Number(u.tier_until || 0);
+      let activeTier = (rawT === "pro" || rawT === "premium") && (!until || until > Date.now()) ? rawT : "free";
+      return {
+        owner: u.owner,
+        name: u.name || "",
+        email: u.email || "",
+        emailVerified: !!u.email_verified,
+        authProvider: u.google_sub ? "google" : (u.auth_provider || "guest"),
+        tier: activeTier,
+        tierUntil: activeTier === "free" ? 0 : until,
+        disabled: !!u.disabled,
+        isAdmin: !!(u.email && u.google_sub && u.email_verified && admins.has(normEmail(u.email))),
+        connectionStatus: u.connection_status || "",
+        createdAt: Number(u.created_at || 0),
+        lastActiveAt: Number(u.last_active_at || 0),
+        entitlements: ent,
+      };
+    }).filter((u) => {
+      if (tierF !== "all" && tierF !== "disabled" && u.tier !== tierF) return !1;
+      if (tierF === "disabled" && !u.disabled) return !1;
+      if (qStr && !(u.owner + " " + u.name + " " + u.email).toLowerCase().includes(qStr)) return !1;
+      return !0;
+    });
+    return S({ ok: !0, users });
+  }
+  if (s === "/api/admin/users/update" && r === "POST") {
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
+    await ensureLibraryTables(t);
+    let b = await Ze(e), owner = String(b.owner || "").trim();
+    if (!owner) return S({ error: "Missing user id." }, 400);
+    let u = await t.DB.prepare("SELECT owner, email FROM users WHERE owner = ?").bind(owner).first();
+    if (!u) return S({ error: "User not found." }, 404);
+    let notes = [];
+    if (b.tier !== undefined) {
+      let nt = String(b.tier || "free").toLowerCase();
+      if (!LIB_TIERS.includes(nt)) return S({ error: "Invalid tier." }, 400);
+      let days = Math.max(0, Number(b.days || 0));
+      let until = nt === "free" ? 0 : days > 0 ? Date.now() + days * 864e5 : 0;
+      await setUserTier(t, owner, nt, until, "admin");
+      notes.push(`tier=${nt}`);
+    }
+    if (b.disabled !== undefined) {
+      let dis = b.disabled ? 1 : 0;
+      if (dis && u.email && normEmail(u.email) === INITIAL_ADMIN_EMAIL) return S({ error: "Initial owner account cannot be suspended." }, 400);
+      await t.DB.prepare("UPDATE users SET disabled = ? WHERE owner = ?").bind(dis, owner).run();
+      if (dis) await t.DB.prepare("DELETE FROM sessions WHERE owner = ?").bind(owner).run();
+      notes.push(dis ? "suspended" : "restored");
+    }
+    if (b.grantBookId) {
+      let bid = String(b.grantBookId).trim();
+      let bk = await t.DB.prepare("SELECT id FROM library_books WHERE id = ?").bind(bid).first();
+      if (!bk) return S({ error: "Book not found." }, 404);
+      let now = Date.now();
+      await t.DB.prepare("INSERT INTO book_purchases (id, owner, book_id, status, amount_cents, currency, provider, provider_ref, created_at, updated_at) VALUES (?, ?, ?, 'admin_grant', 0, 'USD', 'admin_grant', ?, ?, ?) ON CONFLICT(owner, book_id) DO UPDATE SET status = 'admin_grant', provider = 'admin_grant', updated_at = excluded.updated_at")
+        .bind("pur_" + ce().slice(0, 16), owner, bid, adm.actorEmail, now, now).run();
+      notes.push(`grantBook=${bid}`);
+    }
+    if (b.revokeBookId) {
+      let bid = String(b.revokeBookId).trim();
+      await t.DB.prepare("DELETE FROM book_purchases WHERE owner = ? AND book_id = ?").bind(owner, bid).run();
+      notes.push(`revokeBook=${bid}`);
+    }
+    await logAdminAction(t, adm.actorEmail, "user.update", "user", owner, notes.join(", "));
+    return S({ ok: !0, owner, notes });
+  }
+  if (s === "/api/admin/billing" && r === "GET") {
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
+    await ensureLibraryTables(t);
+    let stFilter = String(n.searchParams.get("status") || "all").toLowerCase();
+    let subs = (await t.DB.prepare("SELECT owner, name, email, tier, tier_until, billing_id, last_active_at FROM users WHERE tier IN ('pro','premium') ORDER BY last_active_at DESC LIMIT 200").all()).results || [];
+    let purs = (await t.DB.prepare("SELECT bp.*, u.email AS user_email, u.name AS user_name, lb.title AS book_title FROM book_purchases bp LEFT JOIN users u ON u.owner = bp.owner LEFT JOIN library_books lb ON lb.id = bp.book_id ORDER BY bp.created_at DESC LIMIT 200").all()).results || [];
+    let filtered = stFilter === "all" ? purs : purs.filter((p) => p.status === stFilter);
+    return S({
+      ok: !0,
+      stripeConfigured: !!t.STRIPE_SECRET_KEY,
+      webhookConfigured: !!t.STRIPE_WEBHOOK_SECRET,
+      proPriceConfigured: !!t.STRIPE_PRO_PRICE_ID,
+      premiumPriceConfigured: !!t.STRIPE_PREMIUM_PRICE_ID,
+      subscriptions: subs.map((u) => ({ owner: u.owner, name: u.name || "", email: u.email || "", tier: u.tier, tierUntil: Number(u.tier_until || 0), billingId: u.billing_id || "", active: !u.tier_until || Number(u.tier_until) > Date.now() })),
+      purchases: filtered.map((p) => ({ id: p.id, owner: p.owner, userName: p.user_name || "", userEmail: p.user_email || "", bookId: p.book_id, bookTitle: p.book_title || p.book_id, status: p.status, amountCents: Number(p.amount_cents || 0), currency: p.currency || "USD", provider: p.provider || "", providerRef: p.provider_ref || "", createdAt: Number(p.created_at || 0) })),
+    });
+  }
+  if (s === "/api/admin/bobo" && r === "GET") {
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
+    let since14 = boDay(Date.now() - 13 * 864e5);
+    let [uRows, cTot, mTot, aTot, errRows] = await Promise.all([
+      t.DB.prepare("SELECT day, key, n, tin, tout FROM bobo_usage WHERE day >= ? ORDER BY day DESC").bind(since14).all().catch(() => ({ results: [] })),
+      t.DB.prepare("SELECT COUNT(*) AS n FROM bobo_convs").first().catch(() => ({ n: 0 })),
+      t.DB.prepare("SELECT COUNT(*) AS n FROM bobo_msgs").first().catch(() => ({ n: 0 })),
+      t.DB.prepare("SELECT COUNT(*) AS n FROM bobo_actions").first().catch(() => ({ n: 0 })),
+      t.DB.prepare("SELECT key, value FROM settings WHERE key LIKE 'ai:err:%' OR key LIKE 'ai:rest:%'").all().catch(() => ({ results: [] })),
+    ]);
+    let bk = boKeys(t, !1);
+    let errMap = Object.fromEntries((errRows.results || []).map((x) => [x.key, Number(x.value || 0)]));
+    let byDay = new Map();
+    for (let u of uRows.results || []) {
+      let row = byDay.get(u.day) || { day: u.day, userMsgs: 0, providerCalls: 0, tin: 0, tout: 0 };
+      if (String(u.key).startsWith("u:")) row.userMsgs += Number(u.n || 0);
+      else if (String(u.key).startsWith("p:")) row.providerCalls += Number(u.n || 0);
+      row.tin += Number(u.tin || 0);
+      row.tout += Number(u.tout || 0);
+      byDay.set(u.day, row);
+    }
+    return S({
+      ok: !0,
+      paidAiEnabled: !1,
+      routing: String(t.AI_ROUTING || "smart"),
+      primary: String(t.AI_PRIMARY || "auto"),
+      providers: [
+        { id: "groq", label: "Groq (Free Tier)", configured: bk.groq, model: boModel(t, "groq", "free"), errors: errMap["ai:err:groq"] || 0, restingUntil: errMap["ai:rest:groq"] || 0, paid: !1 },
+        { id: "gemini", label: "Google Gemini (Free Tier)", configured: bk.gemini, model: boModel(t, "gemini", "free"), errors: errMap["ai:err:gemini"] || 0, restingUntil: errMap["ai:rest:gemini"] || 0, paid: !1 },
+        { id: "grok", label: "xAI Grok (Free / Base Key)", configured: bk.grok, model: boModel(t, "grok", "free"), errors: errMap["ai:err:grok"] || 0, restingUntil: errMap["ai:rest:grok"] || 0, paid: !1 },
+        { id: "paid_ai", label: "Paid AI (Disabled in V1.001)", configured: !1, model: "Disabled", errors: 0, restingUntil: 0, paid: !0, hasSecretPresent: !!(t.PAID_GEMINI_API_KEY || t.PAID_GROK_API_KEY) },
+      ],
+      totals: { conversations: Number(cTot?.n || 0), messages: Number(mTot?.n || 0), actions: Number(aTot?.n || 0) },
+      usage14d: [...byDay.values()].sort((a, b) => (a.day < b.day ? 1 : -1)),
+    });
+  }
+  if (s === "/api/admin/system" && r === "GET") {
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
+    await ensureAdminTables(t);
+    let [adminRows, auditRows] = await Promise.all([
+      t.DB.prepare("SELECT email, role, added_by, active, created_at FROM admin_users WHERE active = 1 ORDER BY created_at ASC").all(),
+      t.DB.prepare("SELECT id, actor_email, action, target_type, target_id, detail, created_at FROM admin_audit_log ORDER BY created_at DESC LIMIT 100").all(),
+    ]);
+    let envAdmins = String(t.ADMIN_EMAILS || "").split(",").map(normEmail).filter(validEmail);
+    return S({
+      ok: !0,
+      version: "1.001",
+      build: APP_BUILD,
+      adminRoute: "/" + getAdminSlug(t) + "/",
+      paidAiEnabled: !1,
+      integrations: {
+        d1: !!t.DB,
+        r2Books: !!t.BOOKS,
+        googleSignIn: !!t.GOOGLE_CLIENT_ID,
+        adminSecret: !!t.ADMIN_SECRET,
+        cronSecret: !!t.CRON_SECRET,
+        vapidPush: !!(t.VAPID_PUBLIC_KEY && t.VAPID_PRIVATE_KEY),
+        groqAi: !!boGroqKey(t),
+        geminiAi: !!boGeminiKey(t, !1),
+        grokAi: !!boGrokKey(t, !1),
+        paidAi: !1,
+        stripe: !!(t.STRIPE_SECRET_KEY && t.STRIPE_WEBHOOK_SECRET),
+        telegram: !!t.TELEGRAM_BOT_TOKEN,
+      },
+      admins: (adminRows.results || []).map((a) => ({ email: a.email, role: a.role, addedBy: a.added_by, createdAt: Number(a.created_at || 0), protected: a.email === INITIAL_ADMIN_EMAIL })),
+      envAdmins,
+      audit: (auditRows.results || []).map((a) => ({ id: a.id, actorEmail: a.actor_email, action: a.action, targetType: a.target_type, targetId: a.target_id, detail: a.detail, createdAt: Number(a.created_at || 0) })),
+    });
+  }
+  if (s === "/api/admin/admins" && r === "POST") {
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
+    let b = await Ze(e), em = normEmail(b.email || "");
+    if (!validEmail(em)) return S({ error: "Enter a valid administrator email address." }, 400);
+    await ensureAdminTables(t);
+    await t.DB.prepare("INSERT INTO admin_users (email, role, added_by, active, created_at) VALUES (?, 'admin', ?, 1, ?) ON CONFLICT(email) DO UPDATE SET active = 1, added_by = excluded.added_by").bind(em, adm.actorEmail, Date.now()).run();
+    await logAdminAction(t, adm.actorEmail, "admin.add", "admin", em, "Authorized administrator");
+    return S({ ok: !0, email: em });
+  }
+  let admDelM = /^\/api\/admin\/admins\/([^/]+)$/i.exec(s);
+  if (admDelM && r === "DELETE") {
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
+    let em = normEmail(decodeURIComponent(admDelM[1] || ""));
+    if (!validEmail(em)) return S({ error: "Invalid email." }, 400);
+    if (em === INITIAL_ADMIN_EMAIL) return S({ error: "The initial owner administrator cannot be removed." }, 400);
+    await t.DB.prepare("UPDATE admin_users SET active = 0 WHERE email = ?").bind(em).run();
+    await logAdminAction(t, adm.actorEmail, "admin.remove", "admin", em, "Removed administrator access");
+    return S({ ok: !0, email: em });
   }
   if (s === "/api/library" && r === "GET") {
     await ensureLibraryTables(t);
-    let tier = await resolveCallerTier(t, e);
-    let rows = (await t.DB.prepare("SELECT id, title, author, description, category, allowed_tiers, file_name, mime_type, file_size, storage_kind, cover_data, downloads, created_at, updated_at FROM library_books WHERE published = 1 ORDER BY created_at DESC").all()).results || [];
-    return S({ ok: !0, tier, books: rows.map((row) => formatLibBook(row, tier, !1)) });
+    let ctx = await resolveCallerCtx(t, e);
+    let rows = (await t.DB.prepare("SELECT * FROM library_books WHERE status = 'published' ORDER BY featured DESC, published_at DESC, created_at DESC").all()).results || [];
+    let revRows = (await t.DB.prepare("SELECT book_id, AVG(rating) AS avg_r, COUNT(*) AS cnt FROM book_reviews GROUP BY book_id").all()).results || [];
+    let revMap = new Map(revRows.map((x) => [x.book_id, { avg: Number(x.avg_r || 0), count: Number(x.cnt || 0) }]));
+    let purMap = new Map(), rdMap = new Map();
+    if (ctx.owner) {
+      let [pRows, rRows] = await Promise.all([
+        t.DB.prepare("SELECT * FROM book_purchases WHERE owner = ?").bind(ctx.owner).all(),
+        t.DB.prepare("SELECT * FROM book_reading WHERE owner = ?").bind(ctx.owner).all(),
+      ]);
+      for (let p of pRows.results || []) purMap.set(p.book_id, p);
+      for (let rd of rRows.results || []) rdMap.set(rd.book_id, rd);
+    }
+    let books = rows.map((row) => formatLibBook(row, ctx.tier, !1, { purchase: purMap.get(row.id) || null, reviewAgg: revMap.get(row.id) || { avg: 0, count: 0 }, reading: rdMap.get(row.id) || null }));
+    let myLibrary = books.filter((b) => b.owned || (b.hasAccess && b.reading?.added));
+    return S({ ok: !0, tier: ctx.tier, signedIn: ctx.signedIn, books, myLibrary });
+  }
+  let libTokDlM = /^\/api\/library\/dl\/([a-f0-9]{24,64})$/i.exec(s);
+  if (libTokDlM && r === "GET") {
+    await ensureLibraryTables(t);
+    let tok = libTokDlM[1];
+    let dt = await t.DB.prepare("SELECT * FROM download_tokens WHERE token = ?").bind(tok).first();
+    if (!dt || Number(dt.expires_at || 0) < Date.now()) return S({ error: "Download link expired. Request a new link from the book page." }, 410);
+    let row = await t.DB.prepare("SELECT * FROM library_books WHERE id = ?").bind(dt.book_id).first();
+    if (!row) return S({ error: "Book not found." }, 404);
+    await t.DB.prepare("UPDATE download_tokens SET used_at = ? WHERE token = ?").bind(Date.now(), tok).run();
+    await t.DB.prepare("UPDATE library_books SET downloads = downloads + 1 WHERE id = ?").bind(row.id).run();
+    if (row.storage_kind === "url") {
+      let extUrl = String(row.storage_key || "").trim();
+      if (!/^https:\/\//i.test(extUrl)) return S({ error: "Invalid external book link." }, 400);
+      return Response.redirect(extUrl, 302);
+    }
+    let dlHeaders = {
+      "content-type": row.mime_type || "application/pdf",
+      "content-disposition": `attachment; filename="${safeFileName(row.file_name || "ebook.pdf")}"`,
+      "x-content-type-options": "nosniff",
+      "cache-control": "private, no-store",
+    };
+    if (row.storage_kind === "r2" && t.BOOKS) {
+      let obj = await t.BOOKS.get(row.storage_key);
+      if (!obj) return S({ error: "Book file missing from storage." }, 404);
+      return new Response(obj.body, { status: 200, headers: dlHeaders });
+    }
+    let chunks = (await t.DB.prepare("SELECT data FROM library_chunks WHERE book_id = ? ORDER BY idx ASC").bind(row.id).all()).results || [];
+    if (!chunks.length) return S({ error: "Book file has not been uploaded yet." }, 404);
+    let parts = chunks.map((ch) => b64ToBytes(ch.data));
+    let totalLen = parts.reduce((acc, p) => acc + p.byteLength, 0);
+    let combined = new Uint8Array(totalLen), off = 0;
+    for (let p of parts) { combined.set(p, off); off += p.byteLength; }
+    dlHeaders["content-length"] = String(totalLen);
+    return new Response(combined, { status: 200, headers: dlHeaders });
+  }
+  let libDlLinkM = /^\/api\/library\/([a-z0-9_-]{4,64})\/download-link$/i.exec(s);
+  if (libDlLinkM && r === "POST") {
+    await ensureLibraryTables(t);
+    let id = libDlLinkM[1];
+    let row = await t.DB.prepare("SELECT * FROM library_books WHERE id = ?").bind(id).first();
+    if (!row) return S({ error: "Book not found." }, 404);
+    let adm = await requireAdmin(t, e);
+    let ctx = await resolveCallerCtx(t, e);
+    if (row.status !== "published" && !adm) return S({ error: "Book not found." }, 404);
+    let pur = ctx.owner ? await t.DB.prepare("SELECT * FROM book_purchases WHERE owner = ? AND book_id = ?").bind(ctx.owner, id).first() : null;
+    let acc = deriveBookAccess(row, ctx.tier, pur);
+    if (!adm && !acc.hasAccess) return S({ error: "You do not have access to download this book.", code: "tier", tier: ctx.tier, accessMode: acc.accessMode }, 403);
+    let token = ce().slice(0, 40);
+    let expiresAt = Date.now() + 120 * 1000;
+    await t.DB.prepare("DELETE FROM download_tokens WHERE expires_at < ?").bind(Date.now()).run();
+    await t.DB.prepare("INSERT INTO download_tokens (token, owner, book_id, expires_at, used_at) VALUES (?, ?, ?, ?, 0)").bind(token, ctx.owner || (adm ? "admin" : "guest"), id, expiresAt).run();
+    return S({ ok: !0, url: `/api/library/dl/${token}`, fileName: safeFileName(row.file_name || row.title + ".pdf"), expiresAt });
   }
   let libDlM = /^\/api\/library\/([a-z0-9_-]{4,64})\/download$/i.exec(s);
   if (libDlM && r === "GET") {
@@ -2522,12 +3010,13 @@ async function sn(e, t, n, a) {
     let id = libDlM[1];
     let row = await t.DB.prepare("SELECT * FROM library_books WHERE id = ?").bind(id).first();
     if (!row) return S({ error: "Book not found." }, 404);
-    let admin = isAdminReq(e, t);
-    if (!row.published && !admin) return S({ error: "Book not found." }, 404);
-    let tier = await resolveCallerTier(t, e);
-    let allowed = parseAllowedTiers(row.allowed_tiers, !1);
-    if (!admin && !allowed.includes(tier)) {
-      return S({ error: "Your current plan does not include this book.", code: "tier", tier, allowedTiers: allowed }, 403);
+    let adm = await requireAdmin(t, e);
+    if (row.status !== "published" && !adm) return S({ error: "Book not found." }, 404);
+    let ctx = await resolveCallerCtx(t, e);
+    let pur = ctx.owner ? await t.DB.prepare("SELECT * FROM book_purchases WHERE owner = ? AND book_id = ?").bind(ctx.owner, id).first() : null;
+    let acc = deriveBookAccess(row, ctx.tier, pur);
+    if (!adm && !acc.hasAccess) {
+      return S({ error: "Your current plan does not include this book.", code: "tier", tier: ctx.tier, allowedTiers: acc.allowedTiers, accessMode: acc.accessMode }, 403);
     }
     await t.DB.prepare("UPDATE library_books SET downloads = downloads + 1 WHERE id = ?").bind(id).run();
     if (row.storage_kind === "url") {
@@ -2555,24 +3044,167 @@ async function sn(e, t, n, a) {
     dlHeaders["content-length"] = String(totalLen);
     return new Response(combined, { status: 200, headers: dlHeaders });
   }
-  if (s === "/api/admin/library" && r === "GET") {
-    if (!isAdminReq(e, t)) return S({ error: "forbidden" }, 403);
+  let libRevPostM = /^\/api\/library\/([a-z0-9_-]{4,64})\/review$/i.exec(s);
+  if (libRevPostM && r === "POST") {
+    let ses = await vt(t, e);
+    if (!ses?.owner) return S({ error: "Sign in to rate or review this book." }, 401);
+    await boThrottle(t, e, "rev", 20);
     await ensureLibraryTables(t);
-    let rows = (await t.DB.prepare("SELECT * FROM library_books ORDER BY created_at DESC").all()).results || [];
-    return S({ ok: !0, storage: t.BOOKS ? "r2" : "d1", maxBytes: t.BOOKS ? 104857600 : 26214400, books: rows.map((row) => formatLibBook(row, "premium", !0)) });
+    let id = libRevPostM[1];
+    let row = await t.DB.prepare("SELECT id, status FROM library_books WHERE id = ? AND status = 'published'").bind(id).first();
+    if (!row) return S({ error: "Book not found." }, 404);
+    let b = await Ze(e), rating = Math.floor(Number(b.rating || 0)), body = String(b.body || "").trim().slice(0, 1000);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) return S({ error: "Choose a rating between 1 and 5 stars." }, 400);
+    let [u, pur] = await Promise.all([
+      t.DB.prepare("SELECT name, email FROM users WHERE owner = ?").bind(ses.owner).first(),
+      t.DB.prepare("SELECT status FROM book_purchases WHERE owner = ? AND book_id = ?").bind(ses.owner, id).first(),
+    ]);
+    let authorName = String(u?.name || "").trim() || (u?.email ? String(u.email).split("@")[0] : "Reader");
+    let verified = pur?.status === "paid" ? 1 : 0;
+    let now = Date.now();
+    await t.DB.prepare("INSERT INTO book_reviews (id, book_id, owner, author_name, rating, body, verified_purchase, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(book_id, owner) DO UPDATE SET author_name = excluded.author_name, rating = excluded.rating, body = excluded.body, verified_purchase = excluded.verified_purchase, updated_at = excluded.updated_at")
+      .bind("rev_" + ce().slice(0, 16), id, ses.owner, authorName, rating, body, verified, now, now).run();
+    let agg = await t.DB.prepare("SELECT AVG(rating) AS avg_r, COUNT(*) AS cnt FROM book_reviews WHERE book_id = ?").bind(id).first();
+    return S({ ok: !0, avgRating: agg?.cnt ? Number(Number(agg.avg_r).toFixed(1)) : null, reviewCount: Number(agg?.cnt || 0) });
+  }
+  let libProgM = /^\/api\/library\/([a-z0-9_-]{4,64})\/progress$/i.exec(s);
+  if (libProgM && r === "POST") {
+    let ses = await vt(t, e);
+    if (!ses?.owner) return S({ error: "Sign in to save reading progress." }, 401);
+    await ensureLibraryTables(t);
+    let id = libProgM[1];
+    let row = await t.DB.prepare("SELECT * FROM library_books WHERE id = ? AND status = 'published'").bind(id).first();
+    if (!row) return S({ error: "Book not found." }, 404);
+    let ctx = await resolveCallerCtx(t, e);
+    let pur = await t.DB.prepare("SELECT * FROM book_purchases WHERE owner = ? AND book_id = ?").bind(ses.owner, id).first();
+    let acc = deriveBookAccess(row, ctx.tier, pur);
+    if (!acc.hasAccess) return S({ error: "Get access to this book before saving reading progress.", code: "tier" }, 403);
+    let b = await Ze(e), added = b.added === !1 ? 0 : 1, pct = Math.max(0, Math.min(100, Math.round(Number(b.progressPct ?? 0)))), page = Math.max(0, Math.floor(Number(b.currentPage ?? 0)));
+    let now = Date.now();
+    await t.DB.prepare("INSERT INTO book_reading (owner, book_id, added, progress_pct, current_page, last_opened_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(owner, book_id) DO UPDATE SET added = excluded.added, progress_pct = excluded.progress_pct, current_page = excluded.current_page, last_opened_at = excluded.last_opened_at")
+      .bind(ses.owner, id, added, pct, page, now).run();
+    return S({ ok: !0, reading: { added: !!added, progressPct: pct, currentPage: page, lastOpenedAt: now } });
+  }
+  let libBuyM = /^\/api\/library\/([a-z0-9_-]{4,64})\/checkout$/i.exec(s);
+  if (libBuyM && r === "POST") {
+    let ses = await vt(t, e);
+    if (!ses?.owner) return S({ error: "Sign in to purchase this book." }, 401);
+    await ensureLibraryTables(t);
+    let id = libBuyM[1];
+    let row = await t.DB.prepare("SELECT * FROM library_books WHERE id = ? AND status = 'published'").bind(id).first();
+    if (!row) return S({ error: "Book not found." }, 404);
+    let pur = await t.DB.prepare("SELECT * FROM book_purchases WHERE owner = ? AND book_id = ?").bind(ses.owner, id).first();
+    if (pur && (pur.status === "paid" || pur.status === "admin_grant")) {
+      return S({ ok: !0, alreadyOwned: !0, message: "You already own this book." });
+    }
+    let mode = String(row.access_mode || "free"), priceCents = Math.max(0, Math.floor(Number(row.price_cents || 0)));
+    if ((mode !== "purchase" && mode !== "both") || priceCents <= 0) {
+      return S({ ok: !1, error: "This book is not configured for individual purchase." }, 400);
+    }
+    if (!t.STRIPE_SECRET_KEY) {
+      return S({ ok: !1, configured: !1, message: "Direct book checkout is not configured yet. No charge was made and no purchase was recorded." });
+    }
+    let body = new URLSearchParams({
+      mode: "payment",
+      "line_items[0][price_data][currency]": String(row.currency || "usd").toLowerCase(),
+      "line_items[0][price_data][product_data][name]": row.title,
+      "line_items[0][price_data][unit_amount]": String(priceCents),
+      "line_items[0][quantity]": "1",
+      client_reference_id: ses.owner,
+      "metadata[kind]": "book_purchase",
+      "metadata[owner]": ses.owner,
+      "metadata[book_id]": id,
+      success_url: `${n.origin}/library/${encodeURIComponent(id)}?purchased=1`,
+      cancel_url: `${n.origin}/library/${encodeURIComponent(id)}`,
+    });
+    let sr = await fetch("https://api.stripe.com/v1/checkout/sessions", { method: "POST", headers: { authorization: "Bearer " + t.STRIPE_SECRET_KEY, "content-type": "application/x-www-form-urlencoded" }, body: body.toString() });
+    let sj = await sr.json().catch(() => ({}));
+    if (!sr.ok || !sj.url) return S({ ok: !1, configured: !0, error: "Could not start checkout right now. Please try again." }, 502);
+    let now = Date.now();
+    await t.DB.prepare("INSERT INTO book_purchases (id, owner, book_id, status, amount_cents, currency, provider, provider_ref, created_at, updated_at) VALUES (?, ?, ?, 'pending', ?, ?, 'stripe', ?, ?, ?) ON CONFLICT(owner, book_id) DO UPDATE SET status = 'pending', provider_ref = excluded.provider_ref, updated_at = excluded.updated_at")
+      .bind("pur_" + ce().slice(0, 16), ses.owner, id, priceCents, String(row.currency || "USD").toUpperCase(), sj.id || "", now, now).run();
+    return S({ ok: !0, configured: !0, url: sj.url });
+  }
+  let libDetailM = /^\/api\/library\/([a-z0-9_-]{4,64})$/i.exec(s);
+  if (libDetailM && r === "GET") {
+    await ensureLibraryTables(t);
+    let id = libDetailM[1];
+    let row = await t.DB.prepare("SELECT * FROM library_books WHERE id = ? AND status = 'published'").bind(id).first();
+    if (!row) return S({ error: "Book not found." }, 404);
+    let ctx = await resolveCallerCtx(t, e);
+    let [pur, reading, revRows, relRows] = await Promise.all([
+      ctx.owner ? t.DB.prepare("SELECT * FROM book_purchases WHERE owner = ? AND book_id = ?").bind(ctx.owner, id).first() : null,
+      ctx.owner ? t.DB.prepare("SELECT * FROM book_reading WHERE owner = ? AND book_id = ?").bind(ctx.owner, id).first() : null,
+      t.DB.prepare("SELECT id, owner, author_name, rating, body, verified_purchase, created_at, updated_at FROM book_reviews WHERE book_id = ? ORDER BY updated_at DESC LIMIT 100").bind(id).all(),
+      t.DB.prepare("SELECT * FROM library_books WHERE status = 'published' AND category = ? AND id != ? ORDER BY featured DESC, downloads DESC LIMIT 6").bind(row.category, id).all(),
+    ]);
+    let revs = revRows.results || [];
+    let revAgg = { avg: revs.length ? revs.reduce((acc, x) => acc + Number(x.rating || 0), 0) / revs.length : 0, count: revs.length };
+    let myRevRow = ctx.owner ? revs.find((x) => x.owner === ctx.owner) : null;
+    let book = formatLibBook(row, ctx.tier, !1, { purchase: pur, reviewAgg: revAgg, reading, includePreview: !0 });
+    return S({
+      ok: !0,
+      tier: ctx.tier,
+      signedIn: ctx.signedIn,
+      book,
+      reviews: revs.map((rv) => ({ id: rv.id, authorName: rv.author_name || "Reader", rating: Number(rv.rating || 0), body: rv.body || "", verifiedPurchase: !!rv.verified_purchase, createdAt: Number(rv.created_at || 0), updatedAt: Number(rv.updated_at || 0), isMine: !!(ctx.owner && rv.owner === ctx.owner) })),
+      myReview: myRevRow ? { rating: Number(myRevRow.rating || 0), body: myRevRow.body || "" } : null,
+      related: (relRows.results || []).map((rr) => formatLibBook(rr, ctx.tier, !1)),
+    });
+  }
+  if (s === "/api/admin/library" && r === "GET") {
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
+    await ensureLibraryTables(t);
+    let [rows, revRows] = await Promise.all([
+      t.DB.prepare("SELECT * FROM library_books ORDER BY created_at DESC").all(),
+      t.DB.prepare("SELECT book_id, AVG(rating) AS avg_r, COUNT(*) AS cnt FROM book_reviews GROUP BY book_id").all(),
+    ]);
+    let revMap = new Map((revRows.results || []).map((x) => [x.book_id, { avg: Number(x.avg_r || 0), count: Number(x.cnt || 0) }]));
+    return S({ ok: !0, storage: t.BOOKS ? "r2" : "d1", maxBytes: t.BOOKS ? 104857600 : 26214400, books: (rows.results || []).map((row) => formatLibBook(row, "premium", !0, { reviewAgg: revMap.get(row.id) || { avg: 0, count: 0 } })) });
+  }
+  let admRevM = /^\/api\/admin\/library\/([a-z0-9_-]{4,64})\/reviews$/i.exec(s);
+  if (admRevM && r === "GET") {
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
+    await ensureLibraryTables(t);
+    let rows = (await t.DB.prepare("SELECT id, book_id, author_name, rating, body, verified_purchase, created_at, updated_at FROM book_reviews WHERE book_id = ? ORDER BY updated_at DESC").bind(admRevM[1]).all()).results || [];
+    return S({ ok: !0, reviews: rows.map((rv) => ({ id: rv.id, bookId: rv.book_id, authorName: rv.author_name || "Reader", rating: Number(rv.rating || 0), body: rv.body || "", verifiedPurchase: !!rv.verified_purchase, createdAt: Number(rv.created_at || 0) })) });
+  }
+  let admRevDelM = /^\/api\/admin\/library\/reviews\/([a-z0-9_-]{4,64})$/i.exec(s);
+  if (admRevDelM && r === "DELETE") {
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
+    await ensureLibraryTables(t);
+    await t.DB.prepare("DELETE FROM book_reviews WHERE id = ?").bind(admRevDelM[1]).run();
+    await logAdminAction(t, adm.actorEmail, "review.delete", "review", admRevDelM[1], "Removed reader review");
+    return S({ ok: !0 });
   }
   if (s === "/api/admin/library/book" && r === "POST") {
-    if (!isAdminReq(e, t)) return S({ error: "forbidden" }, 403);
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
     await ensureLibraryTables(t);
-    let b = await Ze(e), now = Date.now();
+    let b = await Ze(e, 350000), now = Date.now();
     let existingId = String(b.id || "").trim();
     let existing = existingId ? await t.DB.prepare("SELECT * FROM library_books WHERE id = ?").bind(existingId).first() : null;
     if (existingId && !existing) return S({ error: "Book not found." }, 404);
     let title = String(b.title !== undefined ? b.title : (existing?.title || "")).trim().slice(0, 120);
     if (!title) return S({ error: "Book title is required." }, 400);
     let author = String(b.author !== undefined ? b.author : (existing?.author || "")).trim().slice(0, 80);
-    let description = String(b.description !== undefined ? b.description : (existing?.description || "")).trim().slice(0, 400);
-    let category = String(b.category !== undefined ? b.category : (existing?.category || "General")).trim().slice(0, 40) || "General";
+    let description = String(b.description !== undefined ? b.description : (existing?.description || "")).trim().slice(0, 1200);
+    let category = String(b.category !== undefined ? b.category : (existing?.category || "General")).trim().slice(0, 60) || "General";
+    let status = b.status !== undefined ? String(b.status).toLowerCase() : (b.published !== undefined ? (b.published ? "published" : "draft") : (existing?.status || "published"));
+    if (!LIB_STATUSES.includes(status)) status = "published";
+    let published = status === "published" ? 1 : 0;
+    let publishedAt = status === "published" ? (Number(existing?.published_at || 0) || now) : Number(existing?.published_at || 0);
+    let accessMode = b.accessMode !== undefined ? String(b.accessMode).toLowerCase() : (existing?.access_mode || "free");
+    if (!LIB_ACCESS_MODES.includes(accessMode)) accessMode = "free";
+    let priceCents = b.priceCents !== undefined ? Math.max(0, Math.floor(Number(b.priceCents || 0))) : Number(existing?.price_cents || 0);
+    let currency = String(b.currency !== undefined ? b.currency : (existing?.currency || "USD")).toUpperCase().slice(0, 3) || "USD";
+    let pageCount = b.pageCount !== undefined ? Math.max(0, Math.floor(Number(b.pageCount || 0))) : Number(existing?.page_count || 0);
+    let takeaways = b.takeaways !== undefined ? parseTakeaways(b.takeaways) : parseTakeaways(existing?.takeaways_json || "[]");
+    let previewText = b.previewText !== undefined ? String(b.previewText || "").trim().slice(0, 6000) : String(existing?.preview_text || "");
+    let featured = b.featured !== undefined ? (b.featured ? 1 : 0) : Number(existing?.featured || 0);
     let allowedTiers = b.allowedTiers !== undefined ? parseAllowedTiers(b.allowedTiers, !1) : parseAllowedTiers(existing?.allowed_tiers ?? LIB_TIERS, !0);
     let coverData = b.coverData !== undefined ? String(b.coverData || "") : (existing?.cover_data || "");
     if (coverData && (!/^data:image\/(jpeg|png|webp);base64,/i.test(coverData) || coverData.length > 270000)) {
@@ -2595,26 +3227,28 @@ async function sn(e, t, n, a) {
     }
     let fileSize = b.fileSize !== undefined ? Math.max(0, Number(b.fileSize || 0)) : Number(existing?.file_size || 0);
     let chunkCount = b.chunkCount !== undefined ? Math.max(0, Math.floor(Number(b.chunkCount || 0))) : Number(existing?.chunk_count || 0);
-    let published = b.published !== undefined ? (b.published ? 1 : 0) : (existing ? (existing.published ? 1 : 0) : 1);
     let id = existing ? existing.id : ("bk_" + Math.random().toString(36).slice(2, 10) + now.toString(36).slice(-4));
+    if (featured) await t.DB.prepare("UPDATE library_books SET featured = 0 WHERE id != ?").bind(id).run();
     if (existing) {
       if (b.resetChunks) {
         await t.DB.prepare("DELETE FROM library_chunks WHERE book_id = ?").bind(id).run();
         chunkCount = 0;
       }
-      await t.DB.prepare("UPDATE library_books SET title = ?, author = ?, description = ?, category = ?, allowed_tiers = ?, file_name = ?, mime_type = ?, file_size = ?, storage_kind = ?, storage_key = ?, chunk_count = ?, cover_data = ?, published = ?, updated_at = ? WHERE id = ?")
-        .bind(title, author, description, category, JSON.stringify(allowedTiers), fileName, mimeType, fileSize, storageKind, storageKey, chunkCount, coverData, published, now, id).run();
+      await t.DB.prepare("UPDATE library_books SET title = ?, author = ?, description = ?, category = ?, allowed_tiers = ?, file_name = ?, mime_type = ?, file_size = ?, storage_kind = ?, storage_key = ?, chunk_count = ?, cover_data = ?, published = ?, status = ?, access_mode = ?, price_cents = ?, currency = ?, page_count = ?, takeaways_json = ?, preview_text = ?, featured = ?, published_at = ?, updated_at = ? WHERE id = ?")
+        .bind(title, author, description, category, JSON.stringify(allowedTiers), fileName, mimeType, fileSize, storageKind, storageKey, chunkCount, coverData, published, status, accessMode, priceCents, currency, pageCount, JSON.stringify(takeaways), previewText, featured, publishedAt, now, id).run();
     } else {
-      await t.DB.prepare("INSERT INTO library_books (id, title, author, description, category, allowed_tiers, file_name, mime_type, file_size, storage_kind, storage_key, chunk_count, cover_data, downloads, published, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)")
-        .bind(id, title, author, description, category, JSON.stringify(allowedTiers), fileName, mimeType, fileSize, storageKind, storageKey, chunkCount, coverData, published, now, now).run();
+      await t.DB.prepare("INSERT INTO library_books (id, title, author, description, category, allowed_tiers, file_name, mime_type, file_size, storage_kind, storage_key, chunk_count, cover_data, downloads, published, status, access_mode, price_cents, currency, page_count, takeaways_json, preview_text, featured, published_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, title, author, description, category, JSON.stringify(allowedTiers), fileName, mimeType, fileSize, storageKind, storageKey, chunkCount, coverData, published, status, accessMode, priceCents, currency, pageCount, JSON.stringify(takeaways), previewText, featured, publishedAt, now, now).run();
     }
+    await logAdminAction(t, adm.actorEmail, existing ? "book.update" : "book.create", "book", id, `${title} (${status}, ${accessMode})`);
     let saved = await t.DB.prepare("SELECT * FROM library_books WHERE id = ?").bind(id).first();
     return S({ ok: !0, book: formatLibBook(saved, "premium", !0) });
   }
   if (s === "/api/admin/library/chunk" && r === "POST") {
-    if (!isAdminReq(e, t)) return S({ error: "forbidden" }, 403);
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
     await ensureLibraryTables(t);
-    let b = await Ze(e), bookId = String(b.bookId || "").trim(), idx = Math.floor(Number(b.idx));
+    let b = await Ze(e, 750000), bookId = String(b.bookId || "").trim(), idx = Math.floor(Number(b.idx));
     let data = String(b.data || "");
     if (!bookId || !Number.isInteger(idx) || idx < 0 || !data || data.length > 700000) {
       return S({ error: "Invalid chunk payload." }, 400);
@@ -2627,7 +3261,8 @@ async function sn(e, t, n, a) {
   }
   let libPutM = /^\/api\/admin\/library\/file\/([a-z0-9_-]{4,64})$/i.exec(s);
   if (libPutM && r === "PUT") {
-    if (!isAdminReq(e, t)) return S({ error: "forbidden" }, 403);
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
     if (!t.BOOKS) return S({ error: "R2 binding BOOKS not configured; use chunked D1 upload." }, 400);
     await ensureLibraryTables(t);
     let id = libPutM[1];
@@ -2638,11 +3273,13 @@ async function sn(e, t, n, a) {
     let key = `books/${id}/${safeFileName(book.file_name || "ebook.pdf")}`;
     await t.BOOKS.put(key, buf, { httpMetadata: { contentType: book.mime_type || "application/pdf" } });
     await t.DB.prepare("UPDATE library_books SET storage_kind = 'r2', storage_key = ?, file_size = ?, chunk_count = 0, updated_at = ? WHERE id = ?").bind(key, buf.byteLength, Date.now(), id).run();
+    await logAdminAction(t, adm.actorEmail, "book.upload_r2", "book", id, `${buf.byteLength} bytes`);
     return S({ ok: !0, storage: "r2", fileSize: buf.byteLength });
   }
   let libDelM = /^\/api\/admin\/library\/([a-z0-9_-]{4,64})$/i.exec(s);
   if (libDelM && r === "DELETE") {
-    if (!isAdminReq(e, t)) return S({ error: "forbidden" }, 403);
+    let adm = await requireAdmin(t, e);
+    if (!adm) return S({ error: "Administrator access denied.", code: "admin_forbidden" }, 403);
     await ensureLibraryTables(t);
     let id = libDelM[1];
     let book = await t.DB.prepare("SELECT * FROM library_books WHERE id = ?").bind(id).first();
@@ -2652,8 +3289,12 @@ async function sn(e, t, n, a) {
     }
     await t.DB.batch([
       t.DB.prepare("DELETE FROM library_chunks WHERE book_id = ?").bind(id),
+      t.DB.prepare("DELETE FROM book_reviews WHERE book_id = ?").bind(id),
+      t.DB.prepare("DELETE FROM book_reading WHERE book_id = ?").bind(id),
+      t.DB.prepare("DELETE FROM download_tokens WHERE book_id = ?").bind(id),
       t.DB.prepare("DELETE FROM library_books WHERE id = ?").bind(id),
     ]);
+    await logAdminAction(t, adm.actorEmail, "book.delete", "book", id, book.title || id);
     return S({ ok: !0 });
   }
   if (s === "/api/billing/webhook" && r === "POST") {
@@ -2663,7 +3304,12 @@ async function sn(e, t, n, a) {
     let evt = {};
     try { evt = JSON.parse(raw); } catch { return S({ error: "Bad JSON" }, 400); }
     let obj = evt.data?.object || {}, owner = obj.metadata?.owner || obj.client_reference_id || "";
-    if ((evt.type === "checkout.session.completed" || evt.type === "invoice.paid") && owner) {
+    if (evt.type === "checkout.session.completed" && obj.metadata?.kind === "book_purchase" && owner && obj.metadata?.book_id) {
+      await ensureLibraryTables(t);
+      let now = Date.now();
+      await t.DB.prepare("INSERT INTO book_purchases (id, owner, book_id, status, amount_cents, currency, provider, provider_ref, created_at, updated_at) VALUES (?, ?, ?, 'paid', ?, ?, 'stripe', ?, ?, ?) ON CONFLICT(owner, book_id) DO UPDATE SET status = 'paid', provider_ref = excluded.provider_ref, amount_cents = excluded.amount_cents, updated_at = excluded.updated_at")
+        .bind("pur_" + ce().slice(0, 16), owner, String(obj.metadata.book_id), Number(obj.amount_total || 0), String(obj.currency || "USD").toUpperCase(), obj.id || obj.payment_intent || "stripe", now, now).run();
+    } else if ((evt.type === "checkout.session.completed" || evt.type === "invoice.paid") && owner) {
       let plan = obj.metadata?.tier === "premium" ? "premium" : "pro";
       await setUserTier(t, owner, plan, Date.now() + 35 * 864e5, obj.subscription || obj.customer || obj.id || "stripe");
     } else if ((evt.type === "customer.subscription.deleted" || evt.type === "customer.subscription.paused") && owner) {
@@ -3693,7 +4339,7 @@ function secure(r) {
   for (let k in SEC) h.set(k, SEC[k]);
   return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
 }
-var APP_ROUTES = /^\/(tasks|gym|progress|roadmap|settings|life|reps)(\.html)?\/?$/i;
+var APP_ROUTES = /^\/(task|plan|library(?:\/[a-z0-9_-]{3,80})?|tasks|gym|progress|roadmap|settings|life|reps)(\.html)?\/?$/i;
 var PUB_META_ROUTES = /^\/(|index\.html|about\.html)$/i;
 
 // ───────── Public Streak Cards, Social OG Previews & Referral Attribution ─────────
@@ -4042,7 +4688,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   return secure(new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60" } }));
 }
 
-const APP_BUILD = "1.003-708BC4";
+const APP_BUILD = "1.001-07F06C";
 function cachePolicy(pathname, res) {
   const h = new Headers(res.headers);
   const p = String(pathname || "/").toLowerCase();
@@ -4082,6 +4728,18 @@ var Bn = {
       return renderShareLandingPage(row, a, slug);
     }
     if (!t.ASSETS) return new Response("Not found", { status: 404 });
+    let admSlug = getAdminSlug(t);
+    let admRe = new RegExp(`^\\/${admSlug}(\\/.*)?$`, "i");
+    if (admRe.test(a.pathname) && (e.method === "GET" || e.method === "HEAD")) {
+      let admRes = cachePolicy("/admin.html", secure(await t.ASSETS.fetch(new Request(new URL("/admin.html", a), e))));
+      let h = new Headers(admRes.headers);
+      h.set("X-Robots-Tag", "noindex, nofollow");
+      h.set("Cache-Control", "no-cache, no-store, must-revalidate");
+      return new Response(admRes.body, { status: 200, headers: h });
+    }
+    if (/^\/admin\.html$/i.test(a.pathname)) {
+      return secure(new Response("Not found", { status: 404, headers: { "x-robots-tag": "noindex, nofollow" } }));
+    }
     let r = await t.ASSETS.fetch(e), isAppRoute = APP_ROUTES.test(a.pathname), isOffline = /^\/offline(\.html)?$/i.test(a.pathname);
     if (r.status === 404 && (e.method === "GET" || e.method === "HEAD")) {
       if (isAppRoute) {
@@ -4145,16 +4803,17 @@ var BO_CAT = /*@EXERCISES*/ [],
     "CREATE INDEX IF NOT EXISTS bobo_actions_owner ON bobo_actions(owner, at)",
     `CREATE TABLE IF NOT EXISTS bobo_usage (day TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, tin INTEGER NOT NULL DEFAULT 0, tout INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, key))`,
   ],
-  boGrokKey = (e, paid = !1) => (paid && e.PAID_GROK_API_KEY) || e.GROK_API_KEY || e.XAI_API_KEY || (String(e.GROQ_API_KEY || "").startsWith("xai-") ? e.GROQ_API_KEY : ""),
-  boGeminiKey = (e, paid = !1) => (paid && e.PAID_GEMINI_API_KEY) || e.GEMINI_API_KEY || "",
+  PAID_AI_ENABLED = !1, // Locked off for Boringo V1.001 — free-tier providers only
+  boGrokKey = (e, _paid = !1) => (PAID_AI_ENABLED && _paid && e.PAID_GROK_API_KEY) || e.GROK_API_KEY || e.XAI_API_KEY || (String(e.GROQ_API_KEY || "").startsWith("xai-") ? e.GROQ_API_KEY : ""),
+  boGeminiKey = (e, _paid = !1) => (PAID_AI_ENABLED && _paid && e.PAID_GEMINI_API_KEY) || e.GEMINI_API_KEY || "",
   boGroqKey = (e) => (e.GROQ_API_KEY && !String(e.GROQ_API_KEY).startsWith("xai-") ? e.GROQ_API_KEY : ""),
-  boKeys = (e, paid = !1) => ({ groq: !!boGroqKey(e), grok: !!boGrokKey(e, paid), gemini: !!boGeminiKey(e, paid) }),
-  boReady = (e) => { let k = boKeys(e, !0); return !!(k.groq || k.grok || k.gemini); },
+  boKeys = (e, paid = !1) => ({ groq: !!boGroqKey(e), grok: !!boGrokKey(e, PAID_AI_ENABLED && paid), gemini: !!boGeminiKey(e, PAID_AI_ENABLED && paid) }),
+  boReady = (e) => { let k = boKeys(e, !1); return !!(k.groq || k.grok || k.gemini); },
   boModel = (e, p, tier = "free") => {
     if (p === "groq") return e.GROQ_MODEL || "openai/gpt-oss-120b";
-    if (p === "grok") return (tier === "premium" && e.PAID_GROK_API_KEY) ? (e.PAID_GROK_MODEL || "grok-3") : (tier === "pro" && e.PAID_GROK_API_KEY) ? (e.PAID_GROK_MODEL || "grok-3-mini") : (e.GROK_MODEL || "grok-3-mini");
-    if (tier === "premium" && e.PAID_GEMINI_API_KEY) return e.PAID_GEMINI_MODEL || "gemini-3.5-flash";
-    if (tier === "pro" && e.PAID_GEMINI_API_KEY) return e.PRO_GEMINI_MODEL || e.GEMINI_MODEL || "gemini-3.5-flash-lite";
+    if (p === "grok") return (PAID_AI_ENABLED && tier === "premium" && e.PAID_GROK_API_KEY) ? (e.PAID_GROK_MODEL || "grok-3") : (PAID_AI_ENABLED && tier === "pro" && e.PAID_GROK_API_KEY) ? (e.PAID_GROK_MODEL || "grok-3-mini") : (e.GROK_MODEL || "grok-3-mini");
+    if (PAID_AI_ENABLED && tier === "premium" && e.PAID_GEMINI_API_KEY) return e.PAID_GEMINI_MODEL || "gemini-3.5-flash";
+    if (PAID_AI_ENABLED && tier === "pro" && e.PAID_GEMINI_API_KEY) return e.PRO_GEMINI_MODEL || e.GEMINI_MODEL || "gemini-3.5-flash-lite";
     return e.GEMINI_MODEL || "gemini-3.5-flash-lite";
   },
   boId = () => ce().slice(0, 24),

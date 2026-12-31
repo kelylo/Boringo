@@ -5,7 +5,7 @@
 // Updates are atomic: when this file changes (bump V below on every release), the new worker downloads
 // the whole shell into a fresh cache, then takes over. Pages never mix old and new files.
 // /api: never cached (live, private data; the app keeps its own offline copy and syncs).
-const V = "boringo-1.003-708BC4-0400e2"; // Written by the build: changes whenever any file changes.
+const V = "boringo-1.001-07F06C-f9a35d"; // Written by the build: changes whenever any file changes.
 const FILES = ["./","about.html","assets/app.js","assets/bobo-panel.js","assets/bobo.js","assets/charts.js","assets/dom.js","assets/library.js","assets/onboarding.js","assets/plan.js","assets/progress.js","assets/settings.js","assets/shell.js","assets/store.js","assets/styles.css","assets/today.js","brand.html","favicon.ico","fonts/anton.woff2","fonts/fraunces.woff2","fonts/manrope.woff2","icons/badge-96.png","icons/boringo.svg","icons/favicon-32.png","icons/favicon.svg","icons/icon-192.png","icons/mark.svg","icons/mood/calm.svg","icons/mood/fire.svg","icons/mood/happy.svg","icons/mood/legend.svg","icons/mood/sad.svg","icons/mood/worried.svg","icons/stage/calm.svg","icons/stage/fire.svg","icons/stage/happy.svg","icons/stage/legend.svg","icons/stage/sad.svg","icons/stage/worried.svg","index.html","js/data.js","manifest.webmanifest","offline.html","privacy.html","terms.html"];
 const BASE = self.registration.scope;
 // One cache key per file: "/", "/index" and "/index.html?x=1" all map to /index.html.
@@ -43,7 +43,7 @@ async function fromNetwork(req, url) {
 
 self.addEventListener("fetch", e => {
   const req = e.request, url = new URL(req.url);
-  if (req.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/s/") || url.pathname.startsWith("/.well-known/")) return;
+  if (req.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/s/") || url.pathname.startsWith("/.well-known/") || /^\/(kelylo(\/|$)|admin\.html$)/i.test(url.pathname)) return;
   e.respondWith((async () => {
     // Every screen is the same app: a page visit (/gym, /tasks, life.html…) gets index.html.
     const page = req.mode === "navigate" && !/^\/(privacy|terms|brand|offline|about)(\.html)?$|\.(txt|xml|json)$/i.test(url.pathname);

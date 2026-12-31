@@ -2,7 +2,7 @@
 
 > Show up for what matters. Turn meaningful goals into consistent action — whatever you're working toward, keep showing up.
 
-Boringo v1.003 is a calm commitment and daily execution progressive web app (PWA) operated by Southern Cross Digital (Australia). It connects meaningful targets, deadlines, and personal motivators to simple daily actions (1 action = 1 tick), an ebook Library with per-tier access control, independent Web Push and in-app reminders, scrollbar-free single-message share cards, and **BOBO** — an AI commitment assistant with Free, Pro, and Premium plans.
+Boringo V1.001 is a calm commitment, digital library, and daily execution progressive web app (PWA) operated by Southern Cross Digital (Australia). It connects meaningful targets, deadlines, and personal motivators to simple daily actions (1 action = 1 tick), a curated digital bookstore & reading Library, independent Web Push and in-app reminders, scrollbar-free share cards, and **BOBO** — an AI commitment assistant running free-tier providers (paid AI disabled in V1.001).
 
 Official website: https://boringo.pages.dev/
 Operator: Southern Cross Digital (Australia)
@@ -11,7 +11,7 @@ Contact: niyonsabakevin15@gmail.com
 ## Key Pages
 - [Boringo App](https://boringo.pages.dev/): Launch the installable PWA on iOS, Android, Windows, macOS, and Linux.
 - [About & Founder Story](https://boringo.pages.dev/about.html): Why Boringo exists, how it works, and Free/Premium/Pro plans.
-- [Visual Identity](https://boringo.pages.dev/brand.html): Boringo v1.003 palette, typography, and mascot moods.
+- [Visual Identity](https://boringo.kelylo.workers.dev/brand.html): Boringo V1.001 palette, typography, frosted glass icons, and mascot moods.
 - [Privacy Policy](https://boringo.pages.dev/privacy.html): Data storage, free-tier ads, AI processing, and account deletion.
 - [Terms of Service](https://boringo.pages.dev/terms.html): Usage rules and service ownership.
 

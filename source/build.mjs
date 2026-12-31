@@ -10,7 +10,7 @@ import { fileURLToPath } from "url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const up = path.resolve(here, "..");
 const as = path.join(up, "assets");
-const VERSION = "1.003";
+const VERSION = "1.001";
 
 const rd = (f) => fs.readFileSync(f, "utf8");
 const wr = (f, s) => fs.writeFileSync(f, s);
@@ -64,7 +64,7 @@ if (/const APP_BUILD = "[^"]*";/.test(wkTxt)) {
 }
 
 // 5. Refresh sw.js offline shell manifest and version
-const SKIP = /^(_|\.well-known|\.git|\.gitignore|README\.md|source\/|docs\/|timer-worker\/|screenshots\/|icons\/(splash|maskable|apple|icon-512|og-image|body-)|ads\.txt|robots\.txt|sitemap\.xml|llms\.txt|llms-full\.txt|sw\.js|assets\/gym\.js)/;
+const SKIP = /^(_|\.well-known|\.git|\.gitignore|README\.md|CHANGELOG\.md|admin\.html|assets\/admin\.|source\/|docs\/|timer-worker\/|screenshots\/|icons\/(splash|maskable|apple|icon-512|og-image|body-)|ads\.txt|robots\.txt|sitemap\.xml|llms\.txt|llms-full\.txt|sw\.js|assets\/gym\.js)/;
 const walk = (d) =>
   fs.readdirSync(d, { withFileTypes: true }).flatMap((x) => {
     if (x.name === ".git" || x.name === "node_modules" || x.name === "source" || x.name === "docs" || x.name === "timer-worker") return [];

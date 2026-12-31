@@ -327,7 +327,7 @@ export default function mountToday(root) {
 
           ${restItems.length ? `
             <section class="t3-sec">
-              <div class="t3-sec-h"><h3>Also today</h3><a class="lnk" href="/plan">Manage plan</a></div>
+              <div class="t3-sec-h"><h3>Also today</h3><a class="lnk" href="/task">Manage tasks</a></div>
               <div class="t3-list">${restItems.map((it) => rowHtml(it, false)).join("")}</div>
             </section>
           ` : ""}
@@ -349,7 +349,7 @@ export default function mountToday(root) {
 
           ${states.upcoming.length ? `
             <section class="t3-sec t3-upcoming-sec" aria-label="Upcoming actions">
-              <div class="t3-sec-h"><h3>Coming up</h3><a class="lnk" href="/plan">Full plan</a></div>
+              <div class="t3-sec-h"><h3>Coming up</h3><a class="lnk" href="/task">All tasks</a></div>
               <div class="t3-upcoming">
                 ${states.upcoming.slice(0, 3).map((u) => `
                   <div class="t3-up-day">

@@ -1,4 +1,4 @@
-// Boringo v1.002 — Settings (4 Clean Groups)
+// Boringo V1.001 — Settings (4 Clean Groups)
 // Distinct Internal (in-app) vs External (Web Push) notification controls + Tick sound toggle
 // Tier order: Free < Pro (Recommended) < Premium (Top). Zero Telegram, zero Gym, zero Gumroad.
 import {
@@ -128,8 +128,7 @@ export default function mountSettings(root) {
       <section class="sgrp"><small class="sgrp-h">Data, Ads &amp; About</small><div class="stiles">
         ${tile("data", "gear", "Backup & Privacy", "Export, restore, or delete data")}
         ${adsEnabled() && !isAdFree() ? tile("ads", "info", "Ads & Privacy", ({ p: "Interest-based (Free plan)", n: "General ads only (Free plan)" }[getConsent()] || "Manage preference")) : ""}
-        ${tile("about", "info", "About Boringo", "v1.003, Founder Story, Privacy, Terms")}
-        <a class="stile" href="/library?admin=1"><span class="sti">${BC.ico("book")}</span><span class="stt"><b>Ebook Library Admin</b><small>Upload ebooks &amp; set tier access</small></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        ${tile("about", "info", "About Boringo", "V1.001, Founder Story, Privacy, Terms")}
       </div></section>
     `;
     if (openSec) openSection(openSec, true);
@@ -223,7 +222,7 @@ export default function mountSettings(root) {
       <div class="srows">${[["p", "Ads matched to broad interests", "Supports free access"], ["n", "General ads only", "Non-personalized"]].map(([v, t, s]) => `<button type="button" class="srow" data-a="adc" data-v="${v}"><span><b>${t}</b><small>${s}</small></span>${c === v ? '<svg class="ic" viewBox="0 0 24 24" style="color:var(--ok)"><path d="M5 12.5l4.5 4.5L19 7"/></svg>' : ""}</button>`).join("")}</div>
       <div class="row" style="margin-top:12px"><button type="button" class="btn wide" data-open="plan">Explore Pro &amp; Premium</button></div>`;
     }
-    return `<div class="about">${BC.face("happy", "lg")}<b>Boringo v1.003</b><small>Show up for what matters.</small></div>
+    return `<div class="about">${BC.face("happy", "lg")}<b>Boringo V1.001</b><small>Show up for what matters.</small></div>
     <div class="srows">
       <a class="srow" href="/about.html"><span><b>Founder Story &amp; About</b><small>Why Boringo exists</small></span><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></a>
       <a class="srow" href="/brand.html"><span><b>Visual Identity</b><small>Colors, typography &amp; mascot moods</small></span><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></a>

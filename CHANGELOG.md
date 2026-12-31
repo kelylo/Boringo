@@ -1,0 +1,20 @@
+# Changelog
+
+## V1.001 — Pre-Launch Release
+
+### Added
+- **Private Administrator Panel (`/kelylo/`):** Dedicated, backend-authorized console (`noindex, nofollow`, excluded from service worker offline cache) with Google Sign-In verification (`niyonsabakevin@gmail.com` initial owner + configurable `ADMIN_EMAILS` & in-panel admin management), Overview KPIs from real D1 data, Library CMS (draft/publish/archive/feature, cover & chunked D1/R2 file upload or HTTPS link, pricing & access modes, takeaways, sample excerpts, review moderation), Users management, Subscriptions & Purchases view, BOBO & API Monitor, and System Health + Administrative Audit Log.
+- **Digital Bookstore & Personal Reading Library (`/library` & `/library/:id`):** Complete redesign separating **Discover** (Featured spotlight, Popular horizontal shelf, populated Explore Collections, New Releases) from **My Library** (Continue Reading progress tracker, owned/included/added free books). Dedicated book detail pages with descriptions, "What you'll learn" takeaways, sample preview/reader modal, interactive 5-star reader ratings & reviews (1 per user, editable, `Verified purchase` badge for paid orders), honest unconfigured checkout state, and short-lived protected download tokens (`/api/library/:id/download-link` → `/api/library/dl/:token`).
+- **Dual-Layer Frosted Glass Icons:** Upgraded primary navigation and Settings tile icons to layered frosted glass SVGs adapted to Boringo's palette.
+- **Documentation:** Added `docs/API_CONFIGURATION.md` and updated `README.md` for V1.001.
+
+### Changed
+- **Tab Rename:** Renamed the `Plan` tab (between `Today` and `Library`) to **`Task`** (`/task`, keeping `/plan` aliased cleanly).
+- **Removed Admin UI from User Views:** Removed the `Manage` button from user Library and the `Ebook Library Admin` link from Settings.
+- **Global Scrollbar Refinement:** Hidden visible horizontal scrollbar tracks across sheets (including Settings & Notification Settings), carousels, shelves, and horizontal chip strips while preserving touch, trackpad, and mouse scrolling and preventing horizontal page overflow.
+- **Version Alignment:** Standardized application metadata, manifest, service worker cache version, worker health endpoint, About/Settings, and docs to **`V1.001`**.
+
+### Security & AI Policy
+- **Paid AI Locked Off:** `PAID_AI_ENABLED = !1` in `source/bobo.server.js` and `allowPaidAi: !1` in `_worker.js`; only configured free-tier AI providers run in V1.001.
+- **Strict Admin Authorization:** Every `/api/admin/*` route enforces verified Google admin identity (or `ADMIN_SECRET` for server automation) and returns `403` to unauthorized callers. Suspended accounts have sessions revoked immediately.
+- **Origin Allowlist:** Added `https://boringo.kelylo.workers.dev` to allowed origins in `_worker.js`.

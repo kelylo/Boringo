@@ -206,7 +206,7 @@ export default function mountPlan(root) {
 
     root.innerHTML = `
       <header class="ph">
-        <h1>Plan</h1>
+        <h1>Task</h1>
         <button type="button" class="btn sm" data-a="add-act">${ico("plus")}Add action</button>
       </header>
 

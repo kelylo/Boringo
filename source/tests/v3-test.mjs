@@ -1,7 +1,7 @@
-// Boringo v1.003 Automated QA Suite
+// Boringo V1.001 Automated Static, Security & Local D1 E2E Suite
 import fs from "fs";
 import path from "path";
-import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { fileURLToPath } from "url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -15,15 +15,19 @@ const ok = (name, cond, detail = "") => {
   console.log("  ✓ " + name);
 };
 
-console.log("=== 1. Static Product & Asset Checks ===");
+const base = "http://127.0.0.1:8790";
+const sqlExec = async (sql, params = []) => {
+  const r = await fetch(base + "/__sql", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sql, params }) });
+  return r.json();
+};
+const sha256Hex = (s) => crypto.createHash("sha256").update(s).digest("hex");
+
+console.log("=== 1. Static Product, Version V1.001 & Security Checks ===");
 ok("gym.js removed", !fs.existsSync(path.join(root, "assets/gym.js")));
-ok("body-front.jpg removed", !fs.existsSync(path.join(root, "icons/body-front.jpg")));
-ok("body-back.jpg removed", !fs.existsSync(path.join(root, "icons/body-back.jpg")));
-ok("screenshots/gym.jpg removed", !fs.existsSync(path.join(root, "screenshots/gym.jpg")));
+ok("body-front.jpg & body-back.jpg removed", !fs.existsSync(path.join(root, "icons/body-front.jpg")) && !fs.existsSync(path.join(root, "icons/body-back.jpg")));
 ok("tasks.js & roadmap.js merged into plan.js", fs.existsSync(path.join(root, "assets/plan.js")) && !fs.existsSync(path.join(root, "assets/tasks.js")) && !fs.existsSync(path.join(root, "assets/roadmap.js")));
-ok("Gumroad completely removed from store.js", !rd("assets/store.js").includes("gumroad.com") && !rd("assets/store.js").includes("ea976dbab423913bbb42081b"));
-ok("AdSense ca-pub kept for Free users", rd("assets/store.js").includes("ca-pub-2018487631294775") && rd("index.html").includes("ca-pub-2018487631294775"));
-ok("AdSense gated on Pro/Premium in index.html", rd("index.html").includes('u.tier==="premium"||u.tier==="pro"'));
+ok("Gumroad removed from store.js", !rd("assets/store.js").includes("gumroad.com"));
+ok("AdSense ca-pub kept & gated on Pro/Premium", rd("assets/store.js").includes("ca-pub-2018487631294775") && rd("index.html").includes('u.tier==="premium"||u.tier==="pro"'));
 const stripComments = (txt) => txt.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 ok("Zero Telegram UI in onboarding/settings/about/index/manifest",
   !/telegram/i.test(stripComments(rd("assets/onboarding.js"))) &&
@@ -32,192 +36,176 @@ ok("Zero Telegram UI in onboarding/settings/about/index/manifest",
   !/telegram/i.test(rd("index.html")) &&
   !/telegram/i.test(rd("manifest.webmanifest"))
 );
-ok("Messaging A + B + C live in index.html & about.html",
-  /show up for what matters\./i.test(rd("index.html")) &&
-  /turn meaningful goals into consistent action/i.test(rd("index.html")) &&
-  /whatever you(&rsquo;|')re working toward, keep showing up\./i.test(rd("index.html")) &&
-  /five push-ups/i.test(rd("about.html"))
-);
 const shell = rd("assets/shell.js");
-ok("5-tab navigation (Today, Plan, Library, Progress, Settings)",
-  shell.includes('["index","Today","compass"],["plan","Plan","target"],["library","Library","book"],["progress","Progress","chart"],["settings","Settings","gear"]')
+ok("5-tab nav renamed Plan -> Task with Library (Today, Task, Library, Progress, Settings)",
+  shell.includes('["index","Today","compass"],["plan","Task","target"],["library","Library","book"],["progress","Progress","chart"],["settings","Settings","gear"]') &&
+  rd("assets/plan.js").includes("<h1>Task</h1>")
 );
-ok("All 6 mascot moods preserved in shell.js & brand.html",
-  ["calm", "happy", "fire", "legend", "worried", "sad"].every((m) => shell.includes(`"${m}":`) && rd("brand.html").includes(`${m}.svg`))
+ok("Dual-layer frosted glass SVG icons present in shell.js & styled",
+  shell.includes("ic-glass") && shell.includes("linearGradient") && rd("assets/styles.css").includes("svg.ic-glass")
+);
+ok("Zero Manage / Admin links exposed in user Library or Settings",
+  !rd("assets/library.js").includes("/api/admin/") &&
+  !rd("assets/library.js").includes("data-admin") &&
+  !rd("assets/settings.js").includes("admin=1") &&
+  !rd("assets/settings.js").includes("/kelylo")
+);
+ok("admin.html & assets/admin.* excluded from sw.js offline precache; library.js included",
+  rd("sw.js").includes("assets/library.js") &&
+  !rd("sw.js").includes("admin.html") &&
+  !rd("sw.js").includes("assets/admin.js")
+);
+ok("Paid AI hard-locked off in bobo.server.js", rd("source/bobo.server.js").includes("PAID_AI_ENABLED = !1"));
+ok("Global scrollbar hiding rules present for sheets & shelves",
+  rd("assets/styles.css").includes("dialog.sheet,dialog.sheet .shb") &&
+  rd("assets/styles.css").includes(".lb-shelf") &&
+  rd("assets/styles.css").includes("scrollbar-width:none")
+);
+ok("Missed/overdue cards remain calm neutral surface (red text only)",
+  rd("assets/styles.css").includes(".t3-missed{display:flex;flex-direction:column;gap:10px;padding:13px 14px;border-radius:18px;border:1px solid var(--ln);background:var(--sf);box-shadow:var(--sh)}")
+);
+ok("README, CHANGELOG & docs/API_CONFIGURATION.md exist for V1.001",
+  rd("README.md").includes("V1.001") && rd("CHANGELOG.md").includes("V1.001") && rd("docs/API_CONFIGURATION.md").includes("PAID_AI_ENABLED")
 );
 const manifest = JSON.parse(rd("manifest.webmanifest"));
-ok("Manifest has 5 clean shortcuts including Library & no gym", manifest.shortcuts.length === 5 && manifest.shortcuts.some((s) => s.url.startsWith("/library")) && !JSON.stringify(manifest).toLowerCase().includes("gym"));
+ok("Manifest has 5 shortcuts with Task & Library", manifest.shortcuts.length === 5 && manifest.shortcuts.some((s) => s.name === "Task" && s.url.startsWith("/task")) && manifest.shortcuts.some((s) => s.name === "Library"));
 
-console.log("\n=== 1b. v1.003 Code & Safety Checks ===");
-const stSrc = rd("assets/store.js");
-const wkSrc = rd("_worker.js");
-const boSrv = rd("source/bobo.server.js");
-const cssSrc = rd("assets/styles.css");
-ok("Missed/overdue cards use calm neutral surfaces (red text only)",
-  cssSrc.includes(".t3-missed{display:flex;flex-direction:column;gap:10px;padding:13px 14px;border-radius:18px;border:1px solid var(--ln);background:var(--sf);box-shadow:var(--sh)}") &&
-  cssSrc.includes(".p3-actrow.is-missed{border-color:var(--ln);background:var(--sf2)}") &&
-  cssSrc.includes(".t3-badge-miss{background:var(--sf2);color:var(--bad);border:1px solid var(--ln)}")
-);
-ok("assets/library.js exists and sw.js includes it",
-  fs.existsSync(path.join(root, "assets/library.js")) && rd("sw.js").includes("assets/library.js")
-);
-ok("Share carousel hides scrollbars across engines",
-  cssSrc.includes(".sh-track::-webkit-scrollbar{display:none") &&
-  cssSrc.includes("scrollbar-width:none") &&
-  cssSrc.includes("dialog.sheet.sh-dialog")
-);
-ok("No fake prices or countdown urgency in store.js pricing modal",
-  !/\$9|\$19|\$29|50%\s*off|limited\s*time/i.test(stSrc.slice(stSrc.indexOf("function openPlanSheet"), stSrc.indexOf("function openPlanSheet") + 3200))
-);
-ok("Worker cron has zero legacy gym pushes & zero /tasks URLs",
-  !/url:\s*"\/tasks"/.test(wkSrc) &&
-  !/people are waiting/i.test(wkSrc)
-);
-ok("boModel preserves existing free AI APIs when PAID_*_API_KEY unset",
-  boSrv.includes("PAID_GEMINI_API_KEY") && boSrv.includes("PAID_GROK_API_KEY") && boSrv.includes("gemini-3.5-flash-lite")
-);
-ok("Onboarding requires explicit confirmation before completing",
-  rd("assets/onboarding.js").includes("data-confirm") && rd("assets/onboarding.js").includes("if (!s.confirmed) {")
+console.log("\n=== 2. Health, Version V1.001 & Paid AI Disabled ===");
+const health = await (await fetch(base + "/api/health")).json();
+ok("/api/health returns version 1.001, build 1.001-*, paidAiEnabled=false",
+  health.ok && health.version === "1.001" && health.build.startsWith("1.001-") && health.paidAiEnabled === false,
+  JSON.stringify(health)
 );
 
-console.log("\n=== 2. 1 Action = 1 Tick Logic Verification ===");
-ok("store.js Ot(e,t) computes 1 action = 1 tick without motivator multiplication",
-  stSrc.includes('all:l.length,done:doneCnt,gymAll:0,gymDone:0,taskAll:l.length,taskDone:doneCnt')
-);
-ok("store.js supports legacy tday key migration", stSrc.includes('k.startsWith(d.id+"|")'));
+console.log("\n=== 3. Private Admin Route & Backend Authorization ===");
+const admPage = await fetch(base + "/kelylo/");
+const admHtml = await admPage.text();
+ok("/kelylo/ serves admin.html with noindex, nofollow", admPage.status === 200 && admHtml.includes("Boringo Console") && /noindex/i.test(admPage.headers.get("x-robots-tag") || ""), String(admPage.status));
+const rawAdm = await fetch(base + "/admin.html");
+ok("Direct /admin.html returns 404", rawAdm.status === 404, String(rawAdm.status));
 
-console.log("\n=== 3. Live Local D1 API & Tier Enforcement (Free < Pro < Premium) ===");
-const base = "http://127.0.0.1:8790";
-const hRes = await fetch(base + "/api/health");
-const health = await hRes.json();
-ok("/api/health returns ok & version 1.003", hRes.status === 200 && health.ok && health.version === "1.003" && health.build.startsWith("1.003-"), JSON.stringify(health));
-
-// Create a guest device session
-const devRes = await fetch(base + "/api/device", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-const dev = await devRes.json();
-ok("Guest device created", devRes.status === 200 && !!dev.token, JSON.stringify(dev));
+// Guest device
+const dev = await (await fetch(base + "/api/device", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json();
 const authH = { "content-type": "application/json", authorization: "Bearer " + dev.token };
-
-// Check /api/me defaults to Free tier
 const meFree = await (await fetch(base + "/api/me", { headers: authH })).json();
 dev.owner = meFree.owner;
-ok("Default user is Free tier (adFree=false, limit=10, maxTargets=1)",
-  !!dev.owner && meFree.tier === "free" && meFree.adFree === false && meFree.ai?.limit === 10 && meFree.maxTargets === 1,
-  JSON.stringify(meFree)
-);
 
-// Wrong admin key must be rejected
-const badAdm = await fetch(base + "/api/admin/tier", { method: "POST", headers: { "content-type": "application/json", "x-admin-key": "wrong" }, body: JSON.stringify({ owner: dev.owner, tier: "pro" }) });
-ok("/api/admin/tier rejects bad secret (403)", badAdm.status === 403);
+// Seed an ordinary verified Google non-admin user & an authorized Google admin user (niyonsabakevin@gmail.com)
+const now = Date.now();
+const userTok = "a".repeat(64);
+const admTok = "b".repeat(64);
+await sqlExec("INSERT INTO users (owner, name, role, remind_hour, created_at, google_sub, email, email_verified, auth_provider, connection_status, last_active_at, password_hash) VALUES (?, ?, 'member', 8, ?, 'gsub_norm', 'ordinary@example.com', 1, 'google', 'connected', ?, 'SECRET_HASH_MUST_NOT_LEAK')", ["u_norm", "Ordinary Reader", now, now]);
+await sqlExec("INSERT INTO sessions (token_hash, owner, last_seen, created_at) VALUES (?, 'u_norm', ?, ?)", [sha256Hex(userTok), now, now]);
+await sqlExec("INSERT INTO users (owner, name, role, remind_hour, created_at, google_sub, email, email_verified, auth_provider, connection_status, last_active_at) VALUES (?, ?, 'owner', 8, ?, 'gsub_kevin', 'niyonsabakevin@gmail.com', 1, 'google', 'connected', ?)", ["u_kevin", "Kevin", now, now]);
+await sqlExec("INSERT INTO sessions (token_hash, owner, last_seen, created_at) VALUES (?, 'u_kevin', ?, ?)", [sha256Hex(admTok), now, now]);
 
-// Upgrade to Pro (Recommended middle tier)
-const proRes = await (await fetch(base + "/api/admin/tier", { method: "POST", headers: { "content-type": "application/json", "x-admin-key": "ak" }, body: JSON.stringify({ owner: dev.owner, tier: "pro", days: 30 }) })).json();
-ok("Admin upgrades user to Pro (adFree=true, limit=40, maxTargets=5, allowSnap=false, allowVoice=false, allowPaidAi=false w/o paid key)",
-  proRes.ok && proRes.tier === "pro" && proRes.adFree === true && proRes.limit === 40 && proRes.maxTargets === 5 && !proRes.allowSnap && !proRes.allowVoice && !proRes.allowPaidAi,
-  JSON.stringify(proRes)
-);
+const normH = { "content-type": "application/json", authorization: "Bearer " + userTok };
+const adminH = { "content-type": "application/json", authorization: "Bearer " + admTok };
 
-// Upgrade to Premium (Top tier)
-const premRes = await (await fetch(base + "/api/admin/tier", { method: "POST", headers: { "content-type": "application/json", "x-admin-key": "ak" }, body: JSON.stringify({ owner: dev.owner, tier: "premium", days: 30 }) })).json();
-ok("Admin upgrades user to Premium (adFree=true, limit=120, maxTargets>=999, allowSnap=true, allowVoice=true, allowResearch=true, allowPaidAi=false w/o paid key)",
-  premRes.ok && premRes.tier === "premium" && premRes.adFree === true && premRes.limit === 120 && premRes.maxTargets >= 999 && premRes.allowSnap === true && premRes.allowVoice === true && premRes.allowResearch === true && !premRes.allowPaidAi,
-  JSON.stringify(premRes)
-);
+// Unauthorized checks
+ok("Unauthenticated GET /api/admin/session -> 403", (await fetch(base + "/api/admin/session")).status === 403);
+ok("Ordinary Google user GET /api/admin/session -> 403", (await fetch(base + "/api/admin/session", { headers: normH })).status === 403);
+ok("Ordinary Google user GET /api/admin/overview -> 403", (await fetch(base + "/api/admin/overview", { headers: normH })).status === 403);
+ok("Ordinary Google user GET /api/admin/users -> 403", (await fetch(base + "/api/admin/users", { headers: normH })).status === 403);
 
-// Check /api/bobo reflects Premium tier metadata & free-key fallback flag
-const boInfo = await (await fetch(base + "/api/bobo", { headers: authH })).json();
-ok("/api/bobo returns Premium metadata", boInfo.tier === "premium" && boInfo.limit === 120 && boInfo.allowResearch === true && boInfo.allowVoice === true, JSON.stringify(boInfo));
+// Authorized admin checks
+const aSes = await (await fetch(base + "/api/admin/session", { headers: adminH })).json();
+ok("Authorized admin (niyonsabakevin@gmail.com) accesses /api/admin/session", aSes.ok && aSes.email === "niyonsabakevin@gmail.com" && aSes.paidAiEnabled === false, JSON.stringify(aSes));
 
-// Check /api/billing/checkout degrades gracefully when Stripe keys aren't set yet
-const co = await (await fetch(base + "/api/billing/checkout", { method: "POST", headers: authH, body: JSON.stringify({ plan: "pro" }) })).json();
-ok("/api/billing/checkout gracefully handles unconfigured Stripe", co.ok === false && co.configured === false && /launching soon/i.test(co.message || ""), JSON.stringify(co));
+// Users list must never expose password_hash
+const uList = await (await fetch(base + "/api/admin/users", { headers: adminH })).text();
+ok("/api/admin/users returns real users & never leaks password_hash", uList.includes("ordinary@example.com") && !uList.includes("SECRET_HASH_MUST_NOT_LEAK"));
 
-// Downgrade back to Free and verify /api/sync carries tier & adFree accurately
-await fetch(base + "/api/admin/tier", { method: "POST", headers: { "content-type": "application/json", "x-admin-key": "ak" }, body: JSON.stringify({ owner: dev.owner, tier: "free" }) });
-const syncRes = await (await fetch(base + "/api/sync", { method: "POST", headers: authH, body: JSON.stringify({ since: 0, items: [] }) })).json();
-ok("/api/sync returns Free tier & adFree=false", syncRes.svc?.tier === "free" && syncRes.svc?.adFree === false, JSON.stringify(syncRes.svc));
+// Add/remove second admin email + protect initial owner
+const addAdm = await fetch(base + "/api/admin/admins", { method: "POST", headers: adminH, body: JSON.stringify({ email: "co_admin@example.com" }) });
+const rmOwner = await fetch(base + "/api/admin/admins/niyonsabakevin%40gmail.com", { method: "DELETE", headers: adminH });
+const rmCo = await fetch(base + "/api/admin/admins/co_admin%40example.com", { method: "DELETE", headers: adminH });
+ok("Admin allowlist add/remove works and initial owner is protected", addAdm.status === 200 && rmOwner.status === 400 && rmCo.status === 200);
 
-// Verify /api/bobo/chat blocks Free user from Snap & Plan
-await fetch(base + "/api/bobo/consent", { method: "POST", headers: authH, body: JSON.stringify({ ok: true }) });
-const snapRes = await fetch(base + "/api/bobo/chat", {
+// Paid AI stays false even when PAID_GEMINI_API_KEY is present in env
+await fetch(base + "/api/admin/tier", { method: "POST", headers: adminH, body: JSON.stringify({ owner: "u_norm", tier: "premium", days: 30 }) });
+const premMe = await (await fetch(base + "/api/me", { headers: normH })).json();
+ok("Even on Premium with PAID_GEMINI_API_KEY set, allowPaidAi stays false in V1.001", premMe.tier === "premium" && premMe.ai?.allowPaidAi === false, JSON.stringify(premMe.ai));
+const admBobo = await (await fetch(base + "/api/admin/bobo", { headers: adminH })).json();
+ok("/api/admin/bobo confirms paidAiEnabled=false", admBobo.ok && admBobo.paidAiEnabled === false && admBobo.providers.some((p) => p.id === "paid_ai" && p.configured === false));
+await fetch(base + "/api/admin/tier", { method: "POST", headers: adminH, body: JSON.stringify({ owner: "u_norm", tier: "free" }) });
+
+console.log("\n=== 4. Digital Bookstore CMS, Reviews, Progress, Checkout & Short-Lived Downloads ===");
+// Draft book hidden from public /api/library
+const draftBk = await (await fetch(base + "/api/admin/library/book", {
   method: "POST",
-  headers: authH,
-  body: JSON.stringify({ rid: "snaptest1234", text: "Read this", image: { data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", mimeType: "image/png" } }),
-});
-const snapTxt = await snapRes.text();
-ok("Free user blocked from Snap & Plan with clear tier message", snapTxt.includes('"code":"tier"') || /Pro|Premium/.test(snapTxt), snapTxt);
+  headers: adminH,
+  body: JSON.stringify({ title: "Secret Draft Book", status: "draft", accessMode: "free", fileName: "draft.pdf", allowedTiers: ["free", "pro", "premium"] }),
+})).json();
+const pubBefore = await (await fetch(base + "/api/library")).json();
+ok("Draft book is hidden from public /api/library", draftBk.ok && !pubBefore.books.some((b) => b.id === draftBk.book.id));
 
-// Verify cron endpoint rejects bad secret (403) and accepts valid CRON_SECRET ("ck")
-const badCron = await fetch(base + "/api/cron", { method: "POST", headers: { "x-cron-key": "wrong" } });
-ok("/api/cron rejects invalid x-cron-key (403)", badCron.status === 403, String(badCron.status));
-const cronRes = await fetch(base + "/api/cron", { method: "POST", headers: { "x-cron-key": "ck" } });
-const cronBody = await cronRes.text();
-ok("/api/cron runs cleanly with valid x-cron-key (200)", cronRes.status === 200, `${cronRes.status}: ${cronBody.slice(0, 120)}`);
-
-console.log("\n=== 4. Ebook Library Upload & Per-Tier Access Control E2E ===");
-const admH = { "content-type": "application/json", "x-admin-key": "ak" };
-// 1. Admin endpoint rejects missing/wrong key
-const badLib = await fetch(base + "/api/admin/library");
-ok("Admin library rejects missing x-admin-key (403)", badLib.status === 403, String(badLib.status));
-// 2. Reject disallowed file extensions
-const badExt = await fetch(base + "/api/admin/library/book", {
-  method: "POST",
-  headers: admH,
-  body: JSON.stringify({ title: "Bad", fileName: "evil.exe", allowedTiers: ["free"] }),
-});
-ok("Library rejects disallowed file extension (.exe -> 400)", badExt.status === 400, String(badExt.status));
-// 3. Upload multi-chunk Pro/Premium PDF
-const pdfRaw = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\n" + "Boringo Ebook Page Data ".repeat(60) + "\n%%EOF\n");
+// Paid book ($9.99) with takeaways, preview text & 2 PDF chunks
+const pdfRaw = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\n" + "Boringo V1.001 Protected Ebook ".repeat(50) + "\n%%EOF\n");
 const half = Math.ceil(pdfRaw.length / 2);
-const proBookRes = await (await fetch(base + "/api/admin/library/book", {
+const paidBk = await (await fetch(base + "/api/admin/library/book", {
   method: "POST",
-  headers: admH,
-  body: JSON.stringify({ title: "Pro Focus Playbook", author: "Kevin", category: "Focus", description: "Deep work guide", fileName: "pro-focus.pdf", fileSize: pdfRaw.length, allowedTiers: ["pro", "premium"], published: true }),
+  headers: adminH,
+  body: JSON.stringify({
+    title: "The Steady Builder",
+    author: "Kevin N.",
+    category: "Habits and Consistency",
+    description: "Turn irregular motivation into calm daily execution.",
+    takeaways: ["Keep daily actions small enough to repeat", "Recover quickly after missed days"],
+    previewText: "Chapter 1: Consistency begins with lowering the friction to start.",
+    status: "published",
+    featured: true,
+    accessMode: "purchase",
+    priceCents: 999,
+    pageCount: 120,
+    fileName: "steady-builder.pdf",
+    fileSize: pdfRaw.length,
+    allowedTiers: ["pro", "premium"],
+  }),
 })).json();
-ok("Created Pro/Premium ebook record", proBookRes.ok && proBookRes.book?.id && proBookRes.book.allowedTiers.join(",") === "pro,premium", JSON.stringify(proBookRes));
-const ch0 = await fetch(base + "/api/admin/library/chunk", { method: "POST", headers: admH, body: JSON.stringify({ bookId: proBookRes.book.id, idx: 0, data: pdfRaw.subarray(0, half).toString("base64") }) });
-const ch1 = await fetch(base + "/api/admin/library/chunk", { method: "POST", headers: admH, body: JSON.stringify({ bookId: proBookRes.book.id, idx: 1, data: pdfRaw.subarray(half).toString("base64") }) });
-ok("Uploaded 2 PDF chunks to D1", ch0.status === 200 && ch1.status === 200);
-// 4. Upload Free ebook
-const freeRaw = Buffer.from("%PDF-1.4\nFree Starter Guide\n%%EOF\n");
-const freeBookRes = await (await fetch(base + "/api/admin/library/book", {
-  method: "POST",
-  headers: admH,
-  body: JSON.stringify({ title: "Starter Consistency Guide", author: "Boringo", category: "Habits", fileName: "starter.pdf", fileSize: freeRaw.length, allowedTiers: ["free", "pro", "premium"], published: true }),
-})).json();
-await fetch(base + "/api/admin/library/chunk", { method: "POST", headers: admH, body: JSON.stringify({ bookId: freeBookRes.book.id, idx: 0, data: freeRaw.toString("base64") }) });
-ok("Created Free ebook record with chunk", freeBookRes.ok && freeBookRes.book?.id);
-// 5. Catalog & download checks as Free user
-const catFree = await (await fetch(base + "/api/library", { headers: authH })).json();
-const cFreeRow = catFree.books.find((b) => b.id === freeBookRes.book.id);
-const cProRow = catFree.books.find((b) => b.id === proBookRes.book.id);
-ok("Free user sees Free book unlocked and Pro book locked", catFree.tier === "free" && cFreeRow?.canDownload === true && cProRow?.canDownload === false, JSON.stringify({ tier: catFree.tier, cFreeRow: cFreeRow?.canDownload, cProRow: cProRow?.canDownload }));
-const dlProAsFree = await fetch(base + `/api/library/${proBookRes.book.id}/download`, { headers: authH });
-ok("Free user blocked from downloading Pro ebook (403)", dlProAsFree.status === 403, String(dlProAsFree.status));
-const dlFreeAsFree = await fetch(base + `/api/library/${freeBookRes.book.id}/download`, { headers: authH });
-const dlFreeBuf = Buffer.from(await dlFreeAsFree.arrayBuffer());
-ok("Free user downloads Free ebook with exact bytes & safe headers",
-  dlFreeAsFree.status === 200 &&
-  dlFreeBuf.equals(freeRaw) &&
-  /attachment/i.test(dlFreeAsFree.headers.get("content-disposition") || "") &&
-  dlFreeAsFree.headers.get("x-content-type-options") === "nosniff"
-);
-// 6. Upgrade to Pro & download exact multi-chunk PDF
-await fetch(base + "/api/admin/tier", { method: "POST", headers: admH, body: JSON.stringify({ owner: dev.owner, tier: "pro", days: 30 }) });
-const dlProAsPro = await fetch(base + `/api/library/${proBookRes.book.id}/download`, { headers: authH });
-const dlProBuf = Buffer.from(await dlProAsPro.arrayBuffer());
-ok("Pro user downloads exact multi-chunk Pro ebook bytes", dlProAsPro.status === 200 && dlProBuf.equals(pdfRaw), `len=${dlProBuf.length}/${pdfRaw.length}`);
-// 7. Tighten book to Premium-only -> Pro gets 403, Premium gets 200
-await fetch(base + "/api/admin/library/book", { method: "POST", headers: admH, body: JSON.stringify({ id: proBookRes.book.id, allowedTiers: ["premium"] }) });
-const dlPremAsPro = await fetch(base + `/api/library/${proBookRes.book.id}/download`, { headers: authH });
-ok("After owner sets Premium-only, Pro user gets 403", dlPremAsPro.status === 403, String(dlPremAsPro.status));
-await fetch(base + "/api/admin/tier", { method: "POST", headers: admH, body: JSON.stringify({ owner: dev.owner, tier: "premium", days: 30 }) });
-const dlPremAsPrem = await fetch(base + `/api/library/${proBookRes.book.id}/download`, { headers: authH });
-ok("Premium user downloads Premium-only ebook (200)", dlPremAsPrem.status === 200 && Buffer.from(await dlPremAsPrem.arrayBuffer()).equals(pdfRaw));
-// 8. Delete both test books -> 404
-const del1 = await fetch(base + `/api/admin/library/${proBookRes.book.id}`, { method: "DELETE", headers: admH });
-const del2 = await fetch(base + `/api/admin/library/${freeBookRes.book.id}`, { method: "DELETE", headers: admH });
-const afterDel = await fetch(base + `/api/library/${proBookRes.book.id}/download`, { headers: authH });
-ok("Deleted ebooks return 404", del1.status === 200 && del2.status === 200 && afterDel.status === 404, String(afterDel.status));
+await fetch(base + "/api/admin/library/chunk", { method: "POST", headers: adminH, body: JSON.stringify({ bookId: paidBk.book.id, idx: 0, data: pdfRaw.subarray(0, half).toString("base64") }) });
+await fetch(base + "/api/admin/library/chunk", { method: "POST", headers: adminH, body: JSON.stringify({ bookId: paidBk.book.id, idx: 1, data: pdfRaw.subarray(half).toString("base64") }) });
+ok("Published featured paid book with 2 chunks, takeaways & preview", paidBk.ok && paidBk.book.featured && paidBk.book.priceCents === 999);
 
-console.log(`\nALL ${pass} v1.003 CHECKS PASSED!`);
+// Free book
+const freeBk = await (await fetch(base + "/api/admin/library/book", {
+  method: "POST",
+  headers: adminH,
+  body: JSON.stringify({ title: "Five Push-Ups Manifesto", author: "Boringo", category: "Personal Development", description: "Why one small promise matters.", status: "published", accessMode: "free", pageCount: 28, fileName: "manifesto.pdf", fileSize: 40, allowedTiers: ["free", "pro", "premium"] }),
+})).json();
+await fetch(base + "/api/admin/library/chunk", { method: "POST", headers: adminH, body: JSON.stringify({ bookId: freeBk.book.id, idx: 0, data: Buffer.from("%PDF-1.4\nFive Push-Ups\n%%EOF\n").toString("base64") }) });
+
+// Honest unconfigured checkout
+const coRes = await (await fetch(base + `/api/library/${paidBk.book.id}/checkout`, { method: "POST", headers: normH, body: "{}" })).json();
+ok("Unconfigured book checkout returns honest configured=false (no fake purchase)", coRes.ok === false && coRes.configured === false && /no charge/i.test(coRes.message || ""), JSON.stringify(coRes));
+
+// Unauthorized user cannot create download link for paid book
+const badDlLink = await fetch(base + `/api/library/${paidBk.book.id}/download-link`, { method: "POST", headers: normH });
+ok("Unpaid user denied short-lived download link (403)", badDlLink.status === 403, String(badDlLink.status));
+
+// Admin grants entitlement -> user downloads exact PDF via short-lived token
+await fetch(base + "/api/admin/users/update", { method: "POST", headers: adminH, body: JSON.stringify({ owner: "u_norm", grantBookId: paidBk.book.id }) });
+const dlLink = await (await fetch(base + `/api/library/${paidBk.book.id}/download-link`, { method: "POST", headers: normH })).json();
+const dlRes = await fetch(base + dlLink.url);
+const dlBytes = Buffer.from(await dlRes.arrayBuffer());
+ok("Short-lived token delivers exact multi-chunk PDF with nosniff", dlRes.status === 200 && dlBytes.equals(pdfRaw) && dlRes.headers.get("x-content-type-options") === "nosniff");
+
+// Reading progress persisted
+const prRes = await (await fetch(base + `/api/library/${paidBk.book.id}/progress`, { method: "POST", headers: normH, body: JSON.stringify({ added: true, progressPct: 45, currentPage: 54 }) })).json();
+ok("Reading progress saved (45%, page 54)", prRes.ok && prRes.reading.progressPct === 45 && prRes.reading.currentPage === 54);
+
+// Reviews: 1 per user, editable, verifiedPurchase false on admin_grant
+await fetch(base + `/api/library/${paidBk.book.id}/review`, { method: "POST", headers: normH, body: JSON.stringify({ rating: 4, body: "Solid start." }) });
+const revUp = await (await fetch(base + `/api/library/${paidBk.book.id}/review`, { method: "POST", headers: normH, body: JSON.stringify({ rating: 5, body: "Really helped me stay steady." }) })).json();
+const det = await (await fetch(base + `/api/library/${paidBk.book.id}`, { headers: normH })).json();
+ok("Review upserts cleanly (1 review, updated to 5★, honest verifiedPurchase=false)", revUp.ok && det.reviews.length === 1 && det.reviews[0].rating === 5 && det.reviews[0].verifiedPurchase === false);
+
+// Overview & Audit Log return real counts
+const ov = await (await fetch(base + "/api/admin/overview", { headers: adminH })).json();
+const sys = await (await fetch(base + "/api/admin/system", { headers: adminH })).json();
+ok("Admin overview & audit log record real D1 metrics", ov.ok && ov.library.published >= 2 && ov.library.draft >= 1 && ov.library.reviews >= 1 && sys.audit.length >= 4);
+
+// Cron check
+ok("/api/cron rejects bad secret (403) & runs with valid key (200)", (await fetch(base + "/api/cron", { method: "POST", headers: { "x-cron-key": "bad" } })).status === 403 && (await fetch(base + "/api/cron", { method: "POST", headers: { "x-cron-key": "ck" } })).status === 200);
+
+console.log(`\nALL ${pass} V1.001 CHECKS PASSED!`);

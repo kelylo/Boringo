@@ -1,4 +1,4 @@
-# Boringo v1.003 — Complete Knowledge Reference
+# Boringo V1.001 — Complete Knowledge Reference
 
 ## Brand Messaging
 - **Show up for what matters.**
@@ -10,10 +10,10 @@ Boringo started with a simple problem: wanting to do better wasn't the same as a
 
 ## Navigation (5 Tabs)
 1. **Today (`/`):** Active target spine, days remaining, live analog watch face, single Next Action hero card, remaining today actions, calm recovery strip (red status text only) after missed days, and Coming up preview.
-2. **Plan (`/plan`):** Target editor (multiple targets for Pro/Premium), status filters, vertical milestones list with 1-click BOBO breakdown, and daily/scheduled actions (`1 action = 1 tick`).
-3. **Library (`/library`):** Downloadable ebooks uploaded by the owner with per-book Free, Pro, and Premium access control.
+2. **Task (`/task`):** Target editor (multiple targets for Pro/Premium), status filters, vertical milestones list with 1-click BOBO breakdown, and daily/scheduled actions (`1 action = 1 tick`).
+3. **Library (`/library`):** Digital bookstore and personal reading Library featuring Spotlight, Popular books, populated Collections, New releases, My Library reading progress, Book detail pages (`/library/:id`), 5-star reader reviews, and protected downloads.
 4. **Progress (`/progress`):** Target pacing, Drift & Pace Radar, consistency calendar, "Who you showed up for" motivator summary and editor, 6-month trend, 30-second weekly reflection, and single-message Share Cards.
-5. **Settings (`/settings`):** Four clean groups — Account & Plan, Target/Motivators/Reminders, Sharing & Appearance, and Data/Ads/About (plus Library Admin link).
+5. **Settings (`/settings`):** Four clean groups — Account & Plan, Target/Motivators/Reminders, Sharing & Appearance, and Data/Ads/About.
 
 ## Plans
 - **Free:** 1 active target, motivators, 1-tap ticking, offline local BOBO + standard cloud AI (10/day), Ring share card, Web Push & in-app reminders, and tasteful clearly-labelled AdSense on Today & Progress.
