@@ -225,22 +225,30 @@ Until these keys are added, Boringo honestly shows *"not configured yet — no c
 - Boringo creates **non-catalog inline Paddle transactions** for priced ebooks (`POST /transactions` with `tax_category: "ebooks"`), so you do **not** need to create a separate Paddle Price ID for every single book you upload in `/kelylo/`!
 
 **Setup steps when ready:**
-1. Create an account at [Paddle](https://www.paddle.com/) (and use **Sandbox** at [sandbox-vendors.paddle.com](https://sandbox-vendors.paddle.com/) to test before going live).
+1. **Account & Website Verification URLs:**
+   - Create an account at [Paddle](https://www.paddle.com/) (and use **Sandbox** at [sandbox-vendors.paddle.com](https://sandbox-vendors.paddle.com/) to test before going live).
+   - In **Account settings → Website approval** *(or **Checkout → Website approval** / the onboarding **"Tell us about your website"** prompt)*, submit these exact 5 URLs:
+     - **Web domain:** `https://boringo.kelylo.workers.dev`
+     - **Pricing page:** `https://boringo.kelylo.workers.dev/pricing.html`
+     - **Terms of service:** `https://boringo.kelylo.workers.dev/terms.html`
+     - **Privacy policy:** `https://boringo.kelylo.workers.dev/privacy.html`
+     - **Refund policy:** `https://boringo.kelylo.workers.dev/refund.html`
+   - *(Update all 5 URLs later when you attach a custom domain.)*
 2. **Create your API Key (`PADDLE_API_KEY`):**
-   - Go to **Developer tools → Authentication → API keys → New API key**.
+   - Go to **Account settings → Authentication → API keys → New API key** *(shown as **Developer tools → Authentication** in older Paddle layouts)*.
    - Grant permissions: **Transaction** (Write), **Product** (Read), **Price** (Read), **Customer** (Read/Write).
    - Copy the key (`pdl_sdbx_apikey_...` for Sandbox, or `pdl_live_apikey_...` for Live).
-   - In Cloudflare (`boringo`), save it as **Encrypted Secret** named **`PADDLE_API_KEY`**.
-3. **Create your 2 Subscription Products & Prices:**
+   - In Cloudflare (`boringo`), save it as **Secret (Encrypted)** named **`PADDLE_API_KEY`**.
+3. **Create your 2 Subscription Products & Prices (`PADDLE_PRO_PRICE_ID`, `PADDLE_PREMIUM_PRICE_ID`):**
    - Go to **Catalog → Products → New product**.
-   - Create **Boringo Pro** → add a recurring **Price** (monthly or annual) → copy its Price ID (`pri_...`) → save in Cloudflare as **Text Variable** **`PADDLE_PRO_PRICE_ID`**.
-   - Create **Boringo Premium** → add a recurring **Price** → copy its Price ID (`pri_...`) → save in Cloudflare as **Text Variable** **`PADDLE_PREMIUM_PRICE_ID`**.
+   - Create **Boringo Pro** → add a recurring **Price** (`$4.99/mo` or `$39/yr`) → copy its Price ID (`pri_...`) → save in Cloudflare as **Text Variable** **`PADDLE_PRO_PRICE_ID`**.
+   - Create **Boringo Premium** → add a recurring **Price** (`$9.99/mo` or `$79/yr`) → copy its Price ID (`pri_...`) → save in Cloudflare as **Text Variable** **`PADDLE_PREMIUM_PRICE_ID`**.
 4. **Set your Default Payment Link (required by Paddle Checkout):**
-   - Go to **Checkout → Checkout settings → Default payment link**.
+   - Go to **Checkout → Checkout settings → Default payment link** *(or **Account settings → Checkout settings** if grouped under Account settings)*.
    - Enter your approved domain: `https://boringo.kelylo.workers.dev` *(update when you buy a custom domain)*.
 5. **Create your Webhook Notification Destination (`PADDLE_WEBHOOK_SECRET`):**
    *Why?* This is how Paddle tells Boringo *"a payment just succeeded"* or *"a user cancelled"* so Pro, Premium, and purchased ebooks unlock automatically.
-   - In Paddle, go to **Developer tools → Notifications → New destination**.
+   - In Paddle, go to **Events → Notifications → New destination** *(shown as **Developer tools → Notifications** in older Paddle layouts, or search **Notifications** in Paddle's sidebar)*.
    - Fill in these exact fields:
      - **Description:** `Boringo Billing`
      - **Notification type:** `Webhook`
