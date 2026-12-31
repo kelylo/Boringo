@@ -36,6 +36,15 @@
       "!/sw.js"
     ]
   }
+
+    ,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "boringo-db",
+      "database_id": "53ffe7ed-518d-40b8-8429-ad2618533b38"
+    }
+  ]
   // Optional: after creating your D1 database in Cloudflare Dashboard,
   // paste the generated snippet here so your DB binding stays version-controlled in Git:
   //
