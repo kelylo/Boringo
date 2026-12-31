@@ -239,18 +239,30 @@ Until these keys are added, Boringo honestly shows *"not configured yet — no c
    - Go to **Checkout → Checkout settings → Default payment link**.
    - Enter your approved domain: `https://boringo.kelylo.workers.dev` *(update when you buy a custom domain)*.
 5. **Create your Webhook Notification Destination (`PADDLE_WEBHOOK_SECRET`):**
-   - Go to **Developer tools → Notifications → New destination**.
-   - **Notification type:** `Webhook`
-   - **URL:** `https://boringo.kelylo.workers.dev/api/billing/webhook`
-   - **Select these exact 5 events:**
-     - `transaction.completed`
-     - `subscription.activated`
-     - `subscription.updated`
-     - `subscription.paused`
-     - `subscription.canceled`
-   - Save → copy the **Secret key** (`pdl_ntfset_...`).
-   - In Cloudflare (`boringo`), save it as **Encrypted Secret** named **`PADDLE_WEBHOOK_SECRET`**.
-6. **Optional environment flag:** Set **Text Variable** `PADDLE_ENV` = `sandbox` while testing (auto-detected automatically if your key starts with `pdl_sdbx_`), then remove it or set `production` when switching to live Paddle keys.
+   *Why?* This is how Paddle tells Boringo *"a payment just succeeded"* or *"a user cancelled"* so Pro, Premium, and purchased ebooks unlock automatically.
+   - In Paddle, go to **Developer tools → Notifications → New destination**.
+   - Fill in these exact fields:
+     - **Description:** `Boringo Billing`
+     - **Notification type:** `Webhook`
+     - **URL:** `https://boringo.kelylo.workers.dev/api/billing/webhook`
+   - Scroll to **Events** and tick **only these 5 boxes**:
+     - Under **Transactions:** `transaction.completed`
+     - Under **Subscriptions:** `subscription.activated`, `subscription.updated`, `subscription.paused`, `subscription.canceled`
+   - Click **Save destination**.
+   - **How to get the Secret key (`pdl_ntfset_...`):**
+     1. Back on the **Notifications** list, click the three-dot menu (**`⋮`**) on your new `Boringo Billing` row.
+     2. Click **Edit destination** (or **View**).
+     3. Reveal and copy the **Secret key** — it starts with **`pdl_ntfset_`**.
+   - In Cloudflare → **`boringo`** Worker → **Settings → Variables and Secrets → Add**:
+     - **Type:** `Secret` *(encrypted — do NOT choose Text)*
+     - **Name:** `PADDLE_WEBHOOK_SECRET`
+     - **Value:** paste your `pdl_ntfset_...` key
+     - Click **Save and Deploy**.
+6. **Sandbox vs. Live (`PADDLE_ENV` — you can skip this!):**
+   - You **do not** need to create `PADDLE_ENV`. Boringo detects it automatically from your `PADDLE_API_KEY`:
+     - Key starts with **`pdl_sdbx_`** → automatically uses **Sandbox** (test mode, no real money).
+     - Key starts with **`pdl_live_`** → automatically uses **Live** (real payments).
+   - *(Only add a Text Variable named `PADDLE_ENV` set to `sandbox` or `production` if you ever want to override that automatic detection.)*
 
 ### Step 8 — Google Search Console Verification *(Optional)*
 1. Go to [Google Search Console](https://search.google.com/search-console) → add property `https://boringo.kelylo.workers.dev`.
