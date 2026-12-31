@@ -2,14 +2,14 @@
 // Wakes Boringo's reminder & background notification engine every minute.
 // Cron Trigger required in Cloudflare: * * * * *
 //
-// No secrets or variables are required — defaults are preconfigured for https://boringo.pages.dev.
-// (If you set APP_URL or CRON_SECRET in Cloudflare Variables & Secrets, those override the defaults.)
+// No secrets or variables are required — defaults are preconfigured for https://boringo.kelylo.workers.dev.
+// (If you set APP_URL1, APP_URL, or CRON_SECRET in Cloudflare Variables & Secrets, those override the defaults.)
 
-const DEFAULT_APP_URL = "https://boringo.pages.dev";
+const DEFAULT_APP_URL = "https://boringo.kelylo.workers.dev";
 const DEFAULT_CRON_KEY = "brg-cron-2026-9f4e7c1a8b3d5e2f";
 
 async function pingCron(env) {
-  const appUrl = String(env?.APP_URL || DEFAULT_APP_URL).replace(/\/+$/, "");
+  const appUrl = String(env?.APP_URL1 || env?.APP_URL || DEFAULT_APP_URL).replace(/\/+$/, "");
   const cronKey = String(env?.CRON_SECRET || DEFAULT_CRON_KEY);
   const target = appUrl + "/api/cron";
 

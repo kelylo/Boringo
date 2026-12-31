@@ -203,7 +203,7 @@ Adding **two** free providers (recommended: Groq + Gemini) gives BOBO automatic 
 3. Open (or create) the **`boringo-timer`** Worker in Cloudflare:
    - Paste/deploy the code from `timer-worker/boringo-timer-worker.js`.
    - Go to **Settings → Variables and Secrets**:
-     - Add **Text Variable** `APP_URL` = `https://boringo.kelylo.workers.dev` *(important! default inside the timer file still falls back to `boringo.pages.dev` if `APP_URL` is not set!)*
+     - Add **Text Variable** `APP_URL1` = `https://boringo.kelylo.workers.dev` *(also supports `APP_URL` and defaults directly to `https://boringo.kelylo.workers.dev`)*
      - Add **Encrypted Secret** `CRON_SECRET` = *(exact same value you used on `boringo`)*
    - Go to **Settings → Trigger Events → Add Cron Trigger**:
      - **Schedule:** `* * * * *` *(runs every minute)*
@@ -275,7 +275,7 @@ Until these keys are added, Boringo honestly shows *"not configured yet — no c
 | `"The database is not linked"` (`503`) | Missing D1 binding named `DB` | Bind your D1 database as exact uppercase **`DB`** and redeploy |
 | Google Sign-In button won't appear | `GOOGLE_CLIENT_ID` missing or origin mismatch | Add `https://boringo.kelylo.workers.dev` under **Authorized JavaScript origins** in Google Cloud Console |
 | `/kelylo/` says *Access denied* (`403`) | Not signed in with an authorized Google email | Sign in using `niyonsabakevin@gmail.com` or an email listed in `ADMIN_EMAILS` / `admin_users` |
-| Closed-app push notifications don't arrive | `boringo-timer` still pinging old `boringo.pages.dev` or mismatched `CRON_SECRET` | Set `APP_URL=https://boringo.kelylo.workers.dev` and matching `CRON_SECRET` on **both** `boringo` and `boringo-timer`; verify cron trigger is `* * * * *` |
+| Closed-app push notifications don't arrive | `boringo-timer` still running old code or mismatched `CRON_SECRET` | Redeploy updated `timer-worker/boringo-timer-worker.js`, confirm `APP_URL1` = `https://boringo.kelylo.workers.dev` (or default), matching `CRON_SECRET` on **both** Workers, and cron trigger `* * * * *` |
 | Library CMS shows `Max 25.0 MB/book` | Normal free D1 storage mode | No action needed! Easily holds 100-page ebooks (typically 0.5–5 MB) with zero R2 cost or card required |
 | BOBO only gives offline replies | No AI key set, or invalid key format | Confirm `GROQ_API_KEY` (`gsk_...`) or `GEMINI_API_KEY` (`AIza...`) is saved as a Secret and redeploy |
 | Book/Plan checkout says *"not configured yet"* | Stripe secrets not added | Normal & honest until Step 7 (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, Price IDs) is completed |
